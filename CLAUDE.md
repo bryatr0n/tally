@@ -19,7 +19,13 @@ Built the same way as Shelf (`../Reading Tracker`): vanilla HTML/CSS/JS, no buil
 - `changelog.js`: `window.TALLY_CHANGELOG`, newest first. The first entry's version is the app version. `tally.seenVersion` in localStorage drives the "new" dot on ⋯.
 - `config.js`: Supabase URL + publishable key (same project as Shelf; public by design, RLS protects data)
 - `supabase/setup.sql`: `tally_members` (the allowlist), `tally_items`, RLS, and the last-write-wins trigger
-- `dev/mock_server.py`: in-memory fake Supabase for testing
+- `dev/mock_server.py`: in-memory fake Supabase for testing. The API key `service` acts as the service role.
+- `supabase/functions/tally-push/index.ts`: the push Edge Function. It has no dependencies; Web Push encryption and VAPID signing use WebCrypto.
+  - Actions: `remind` (hourly from pg_cron, needs `x-cron-secret`), `bump` (once an hour per person) and `test`.
+  - The owner pastes it into the Supabase dashboard editor, so keep it a single file. "Enforce JWT verification" is off; the function checks sign-ins itself.
+- `supabase/push.sql`: the `tally_push_subs` and `tally_push_log` tables plus the cron job. The filled-in copy with the secret is in `.secrets/` (gitignored).
+- `dev/push_dev_server.mjs` (launch config `tally-push-dev`, port 5175): runs the real function against the mock, with fake phones that verify and decrypt each notification. `dev/push_crypto_test.mjs` checks against the RFC 8291 example.
+  - Testing push in the browser also needs `localStorage['tally.devFn'] = 'http://localhost:5175'`. The in-app browser blocks notification permission, so register fake devices through `/_dev/device`.
 - `sw.js`: offline cache. **Bump `CACHE` and update `SHELL` when adding or renaming app files.**
 
 ## Data model

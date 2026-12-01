@@ -25,6 +25,24 @@ Plain HTML/CSS/JS, no build step. Data syncs through the same Supabase project a
    It will be at `https://bryatr0n.github.io/tally/`.
 5. On each phone, open the site in Safari → Share → **Add to Home Screen**, then sign in. She can change her password in ⋯ → Change password.
 
+## Push notifications (one-time setup)
+
+A daily 8 pm reminder (if nothing is logged or main goals are left) and a 👋 Bump button. It's free: a Supabase Edge Function sends the notifications, and Supabase's built-in scheduler runs it every hour.
+The keys are already generated in `.secrets/push-keys.txt`. That folder is gitignored, so never commit it.
+
+1. **Create the function.** In the Supabase dashboard: Edge Functions → Deploy a new function → Via Editor.
+   - Name it exactly `tally-push`.
+   - Replace the sample code with all of `supabase/functions/tally-push/index.ts`, then click Deploy.
+   - Open the function's **Details** and turn **off** "Enforce JWT verification". The function checks sign-ins itself, and the hourly scheduler doesn't send a sign-in.
+2. **Add the secrets.** Edge Functions → Secrets → add the three lines from `.secrets/push-keys.txt`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`.
+3. **Set up the database and the schedule.** SQL Editor → New query → paste all of `.secrets/push-setup.sql` → Run.
+   This is `supabase/push.sql` with your `CRON_SECRET` already filled in.
+4. **Publish the app update** (push to `main`).
+5. **On each phone or computer:** open Tally (on iPhone, from the Home Screen), then ⋯ → Notifications → **Turn on notifications** → Allow → **Send a test**.
+
+If "Send a test" reports a problem, look at Edge Functions → tally-push → Logs.
+If the log mentions the database, add one more secret: `TALLY_SERVICE_KEY` = the **secret** key from Project Settings → API Keys.
+
 ## Run locally
 
 ```
@@ -34,3 +52,5 @@ python -m http.server 5180
 Then open http://localhost:5180.
 
 To test without touching real data, run `python dev/mock_server.py` and follow the instructions at the top of that file.
+For notifications, also run `node --experimental-strip-types dev/push_dev_server.mjs`. It runs the real function against the mock, with fake phones; see the top of the file.
+`node --experimental-strip-types dev/push_crypto_test.mjs` checks the encryption against the Web Push standard's worked example.

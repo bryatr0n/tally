@@ -346,6 +346,16 @@ fieldset.seg small { color: var(--muted); width: 100%; }
 fieldset.costs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 fieldset.costs legend { font-size: 0.9rem; color: var(--text-2); margin-bottom: 4px; padding: 0; }
 fieldset.costs input { min-width: 0; }
+.push-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; gap: 6px; }
+.push-box h3 { margin: 0; font-size: 0.95rem; }
+.push-box .hint { margin: 0; }
+.push-box .btn.wide { margin-top: 0; }
+.push-box .row { display: flex; gap: 8px; }
+.push-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; color: var(--text); font-size: 0.95rem; }
+.push-row select { width: auto; }
+.bump-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+.bump-row .hint { margin: 0; }
+.bump-row .btn { flex: none; white-space: nowrap; }
 #menuBtn { position: relative; }
 #menuBtn.new:not(.alert)::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .menu-item .ver { color: var(--muted); font-weight: 400; font-size: 0.85rem; margin-left: 6px; }

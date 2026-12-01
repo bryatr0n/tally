@@ -294,6 +294,13 @@ function renderToday() {
       <span class="pts">${p.isPerfect ? '<span class="k-perfect" aria-label="Perfect day">★</span> ' : ''}${fmt(p.pts)}<small> pts</small></span></button>`;
   }).join('');
 
+  const bump = $('#bumpRow');
+  bump.hidden = canEdit() || day !== t;
+  if (!bump.hidden) {
+    bump.innerHTML = `<button class="btn small" id="bumpBtn">👋 Bump ${esc(nameOf(uid))}</button>
+      <span class="hint left">Sends ${esc(nameOf(uid))} a notification to log their day.</span>`;
+  }
+
   const p = dayPoints(uid, day);
   const goals = goalsOnDay(uid, day);
   const main = goals.filter((g) => !g.minor);
@@ -597,6 +604,95 @@ function renderMenu() {
       </ul></details>`;
 }
 
+/* ---------- Push notifications ---------- */
+const VAPID = (window.TALLY_CONFIG || {}).vapidPublicKey || '';
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => Boolean(VAPID) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
+const REMIND_KEY = 'tally.remindHour';
+function remindHour() {
+  try { const v = localStorage.getItem(REMIND_KEY); return v === null ? 20 : Number(v); } catch { return 20; }
+}
+const hourLabel = (h) => (h < 0 ? 'Off' : new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }));
+
+async function currentSub() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+async function saveSub(sub) {
+  const j = sub.toJSON();
+  await Store.api('POST', 'tally_push_subs?on_conflict=endpoint', [{
+    endpoint: j.endpoint,
+    user_id: Store.me,
+    keys: j.keys,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago',
+    remind_hour: remindHour(),
+    updated_at: new Date().toISOString(),
+  }], 'resolution=merge-duplicates,return=minimal');
+}
+
+async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Notifications weren’t allowed'); return; }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription())
+    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) });
+  await saveSub(sub);
+  toast('Notifications are on');
+}
+
+async function disablePush() {
+  const sub = await currentSub();
+  if (!sub) return;
+  try { await Store.api('DELETE', `tally_push_subs?endpoint=eq.${encodeURIComponent(sub.endpoint)}`); } catch { /* still unsubscribe below */ }
+  await sub.unsubscribe();
+}
+
+async function renderPushBox() {
+  const box = $('#pushBox');
+  const pa = partner();
+  if (!pushSupported()) {
+    box.innerHTML = `<p class="hint left">${isIOS && !isStandalone()
+      ? 'On iPhone, notifications only work in the Home Screen app. In Safari, tap Share → Add to Home Screen, then open Tally from there.'
+      : 'This browser can’t receive notifications.'}</p>`;
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    box.innerHTML = '<p class="hint left">Notifications are blocked for Tally. Allow them in your phone’s Settings → Notifications (or this browser’s site settings), then come back here.</p>';
+    return;
+  }
+  let sub = null;
+  try { sub = await currentSub(); } catch { /* treat as off */ }
+  if (!sub) {
+    box.innerHTML = `<button class="btn primary wide" id="pushOn">Turn on notifications</button>
+      <p class="hint left">Get a reminder at ${esc(hourLabel(remindHour()))} if you haven’t finished your goals${pa ? `, and bumps from ${esc(nameOf(pa))}` : ''}. Turn it on for each phone or computer you use.</p>`;
+    return;
+  }
+  const h = remindHour();
+  const hours = [-1, 17, 18, 19, 20, 21, 22, 23];
+  box.innerHTML = `<p class="hint left">On for this device.</p>
+    <label class="push-row">Daily reminder
+      <select id="remindSel">${hours.map((x) => `<option value="${x}" ${x === h ? 'selected' : ''}>${esc(hourLabel(x))}</option>`).join('')}</select>
+    </label>
+    <p class="hint left">Only sent if you haven’t logged yet or still have main goals left.</p>
+    <div class="row">
+      <button class="btn small" id="pushTest">Send a test</button>
+      <button class="btn small" id="pushOff">Turn off</button>
+    </div>`;
+}
+
+async function pushAction(fnBody, okText) {
+  try {
+    const r = await Store.fn('tally-push', fnBody);
+    toast(r.ok ? okText(r.data) : (r.data.error || 'Couldn’t send that. Try again later.'));
+  } catch {
+    toast('Couldn’t reach the notification service.');
+  }
+}
+
 /* ---------- Update log ---------- */
 const LOG = window.TALLY_CHANGELOG || [];
 const APP_VERSION = LOG[0]?.version || '';
@@ -837,7 +933,22 @@ document.addEventListener('click', (e) => {
   if (t.id === 'prevDay') { state.day = addDays(state.day, -1); render(); return; }
   if (t.id === 'nextDay') { if (state.day < today()) state.day = addDays(state.day, 1); render(); return; }
   if (t.id === 'dayLabel') { state.day = today(); render(); return; }
-  if (t.id === 'menuBtn') { renderMenu(); openDialog($('#menuDialog')); return; }
+  if (t.id === 'menuBtn') { renderMenu(); renderPushBox(); openDialog($('#menuDialog')); return; }
+
+  // Notifications
+  if (t.id === 'pushOn' || t.id === 'pushOff') {
+    t.disabled = true;
+    (t.id === 'pushOn' ? enablePush() : disablePush().then(() => toast('Notifications are off')))
+      .catch(() => toast('Couldn’t change notifications. Try again.'))
+      .finally(renderPushBox);
+    return;
+  }
+  if (t.id === 'pushTest') { pushAction({ action: 'test' }, (d) => (d.sent ? 'Test sent' : 'No devices to send to')); return; }
+  if (t.id === 'bumpBtn') {
+    t.disabled = true;
+    pushAction({ action: 'bump' }, (d) => `Bumped ${d.to} 👋`).finally(() => { t.disabled = false; });
+    return;
+  }
 
   if (t.matches('[data-expand]')) { state.open[t.dataset.goal] = !state.open[t.dataset.goal]; render(); return; }
   if (t.closest('#goals') && canEdit()) {
@@ -884,7 +995,10 @@ document.addEventListener('click', (e) => {
   if (t.id === 'syncNowBtn') { Store.syncNow(); return; }
   if (t.id === 'pwToggle') { const f = $('#pwForm'); f.hidden = !f.hidden; if (!f.hidden) f.pw.focus(); return; }
   if (t.id === 'signOutBtn') {
-    if (confirm('Sign out on this device?')) { Store.signOut(); $('#menuDialog').close(); }
+    if (confirm('Sign out on this device? It will also stop getting notifications.')) {
+      // Stop this device's notifications first, while still signed in.
+      disablePush().catch(() => {}).finally(() => { Store.signOut(); $('#menuDialog').close(); });
+    }
     return;
   }
 
@@ -911,6 +1025,14 @@ document.addEventListener('change', (e) => {
   }
   if (el.matches('#goalRows [name=type]')) { el.closest('.goal-edit').dataset.type = el.value; return; }
   if (el.matches('#goalRows [name=minor]')) { el.closest('.goal-edit').classList.toggle('minor', el.checked); return; }
+  if (el.id === 'remindSel') {
+    const h = Number(el.value);
+    try { localStorage.setItem(REMIND_KEY, String(h)); } catch { /* ignore */ }
+    Store.api('PATCH', `tally_push_subs?user_id=eq.${Store.me}`, { remind_hour: h, updated_at: new Date().toISOString() })
+      .then(() => toast(h < 0 ? 'Daily reminder off' : `Reminder set for ${hourLabel(h)}`))
+      .catch(() => toast('Couldn’t save the reminder time'));
+    return;
+  }
   if (el.form && el.form.id === 'rewardForm') updateRewardHint();
 });
 
@@ -983,3 +1105,6 @@ Store.subscribe((what) => {
 });
 render();
 Store.syncNow();
+
+// Keep this device's notification record current (time zone, renewed subscriptions).
+if (Store.session) currentSub().then((sub) => sub && saveSub(sub)).catch(() => {});

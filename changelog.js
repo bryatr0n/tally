@@ -3,6 +3,17 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.3.0',
+    date: '2026-12-01',
+    title: 'Notifications',
+    changes: [
+      'Turn on notifications in ⋯ → Notifications (on iPhone, open Tally from your Home Screen first). Do it once on each phone or computer you use.',
+      'Daily reminder at 8 pm if you haven’t logged anything yet or still have main goals left. You can change the time or turn it off in the same place.',
+      'Bump: when you’re looking at the other person’s day, tap 👋 Bump to send them a nudge to log. Once an hour at most.',
+      'Signing out of a device also stops its notifications.',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-12-01',
     title: 'Food breakdown fix',

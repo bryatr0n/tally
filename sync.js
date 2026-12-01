@@ -15,6 +15,8 @@
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const devApi = isLocal ? localStorage.getItem('tally.devApi') : null;
   const BASE = String(devApi || CFG.supabaseUrl || '').replace(/\/+$/, '');
+  // Edge functions; on localhost `tally.devFn` can point at dev/push_dev_server.mjs.
+  const FN_BASE = String((isLocal && localStorage.getItem('tally.devFn')) || BASE).replace(/\/+$/, '');
   const KEY = devApi ? 'dev' : String(CFG.supabaseKey || '');
 
   const K = {
@@ -111,6 +113,17 @@
       throw new HttpError(data.message || `Sync error ${res.status}`, res.status);
     }
     return method === 'GET' ? res.json() : null;
+  }
+
+  // Call an edge function as the signed-in person. Resolves to { ok, status, data }.
+  async function fn(name, body) {
+    const res = await fetch(`${FN_BASE}/functions/v1/${name}`, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
   }
 
   /* ---------- Local edits (called by app.js) ---------- */
@@ -235,7 +248,8 @@
     get isDev() { return Boolean(devApi); },
     item: (id) => (items[id] && !items[id].deleted ? items[id] : null),
     all: (kind) => Object.values(items).filter((it) => !it.deleted && (!kind || it.kind === kind)),
-    put, remove, signIn, signOut, changePassword, syncNow,
+    put, remove, signIn, signOut, changePassword, syncNow, fn,
+    api: (method, path, body, prefer) => rest(method, path, body, prefer),
     subscribe: (fn) => listeners.add(fn),
   };
 })();
