@@ -3,6 +3,15 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.4.1',
+    date: '2026-12-01',
+    title: 'Bigger lead-change party',
+    changes: [
+      'Taking the lead on the race map now gets the full show: a spinning golden sunburst, the new leader bouncing in, a crown dropping onto their head, a “NEW LEADER!” title, a little screen shake, confetti cannons and a burst of stars on the trail.',
+      'On Today’s race strip, the new leader leaps and spins, the banner turns gold and shines, and confetti pops out.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-01',
     title: 'Characters and the weekly race',

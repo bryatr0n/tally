@@ -378,7 +378,18 @@ function renderRaceStrip() {
     b.textContent = `👑 ${nameOf(leader)} ${leader === Store.me ? '(you!) ' : ''}took the lead!`;
     b.hidden = false;
     b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-    setTimeout(() => { b.hidden = true; }, 4200);
+    setTimeout(() => { b.hidden = true; }, 5000);
+    if (!reduceMotion()) {
+      // The new leader leaps and spins (after sliding into place), and confetti pops out of the strip.
+      const lane = el.querySelector(`.rs-lane[data-uid="${CSS.escape(leader)}"]`);
+      setTimeout(() => {
+        lane.classList.remove('champ'); void lane.offsetWidth; lane.classList.add('champ');
+        setTimeout(() => lane.classList.remove('champ'), 2000);
+      }, 900);
+      let box = el.querySelector('.rs-confetti');
+      if (!box) { box = document.createElement('div'); box.className = 'rs-confetti'; el.appendChild(box); }
+      setTimeout(() => confettiCannons(box, 50), 900);
+    }
   }
   lsSet(STRIP_KEY, { week: mon, leader: leader || seen.leader || null, pts: Object.fromEntries(scores.map((s) => [s.uid, s.pts])) });
 }
@@ -543,19 +554,76 @@ function runRunners(mon, scores, leader, finish) {
   raceAnim = requestAnimationFrame(step);
 }
 
+/* ---------- Lead-change celebrations ---------- */
+const PARTY = ['#e8737f', '#f5cd4b', '#5fa8e8', '#4cc3a6', '#b08ce0', '#f2a65a', '#ffffff'];
+
+// Two confetti cannons fire up from the bottom corners, then everything flutters down.
+function confettiCannons(box, count) {
+  const w = box.clientWidth || 340;
+  const h = box.clientHeight || 400;
+  const r = Math.random;
+  box.innerHTML = Array.from({ length: count }, (_, i) => {
+    const left = i % 2 === 0;
+    const up = h * (0.45 + r() * 0.5);
+    const out = (w * (0.15 + r() * 0.55)) * (left ? 1 : -1);
+    const shape = ['', 'round', 'long'][i % 3];
+    return `<i class="${shape}" style="${left ? 'left' : 'right'}:-6px;background:${PARTY[i % PARTY.length]};
+      --dx:${out.toFixed(0)}px;--dy:${(-up).toFixed(0)}px;--dx2:${(out * 1.25 + (r() - 0.5) * 80).toFixed(0)}px;--dy2:${(h * 0.15 + r() * 40).toFixed(0)}px;
+      --r:${Math.round(r() * 900 - 450)}deg;animation-delay:${(r() * 0.35).toFixed(2)}s;animation-duration:${(2.4 + r() * 1.2).toFixed(2)}s"></i>`;
+  }).join('');
+  setTimeout(() => { box.innerHTML = ''; }, 4200);
+}
+
+// A burst of rings and stars around a runner on the map.
+function sparkleBurst(runner) {
+  const stars = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2;
+    return `<path class="spark" d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" fill="${PARTY[i % 6]}"
+      style="--tx:${(Math.cos(a) * 46).toFixed(1)}px;--ty:${(Math.sin(a) * 46).toFixed(1)}px;animation-delay:${(i % 3) * 0.08}s"/>`;
+  }).join('');
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('class', 'burst');
+  g.innerHTML = `<circle class="ring" r="20" fill="none" stroke="#f5b70a" stroke-width="4"/>
+    <circle class="ring r2" r="20" fill="none" stroke="#fff" stroke-width="3"/>${stars}`;
+  runner.insertBefore(g, runner.firstChild);
+  setTimeout(() => g.remove(), 2600);
+}
+
 function celebrate(seen, mon, leader) {
   if (!leader || seen.week !== mon || !seen.leader || seen.leader === leader) return;
+  const wrap = $('.map-wrap');
+  if (!wrap) return;
+  const mine = leader === Store.me;
   const b = $('.map-banner');
-  if (!b) return;
-  b.innerHTML = `${avatarHTML(leader, 28)} <span>${esc(nameOf(leader))} takes the lead!</span>`;
+  b.innerHTML = `${avatarHTML(leader, 28)} <span>${esc(nameOf(leader))} ${mine ? '(you!) ' : ''}takes the lead!</span>`;
   b.hidden = false;
-  b.classList.add('pop');
-  setTimeout(() => { b.hidden = true; }, 4500);
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  setTimeout(() => { b.hidden = true; }, 6000);
   if (reduceMotion()) return;
-  const box = $('.confetti');
-  const colors = ['#e8737f', '#f5cd4b', '#5fa8e8', '#4cc3a6', '#b08ce0', '#f2a65a'];
-  box.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${colors[i % colors.length]};animation-delay:${(i % 10) * 0.05}s;--dx:${((i * 53) % 60) - 30}px;--r:${(i * 97) % 360}deg"></i>`).join('');
-  setTimeout(() => { box.innerHTML = ''; }, 3000);
+
+  // 1. Big splash: spinning sunburst, the new leader bouncing in, a crown dropping on.
+  const title = 'NEW LEADER!';
+  const splash = document.createElement('div');
+  splash.className = 'lead-splash';
+  splash.setAttribute('aria-hidden', 'true');
+  splash.innerHTML = `
+    <div class="ls-rays"></div>
+    <div class="ls-hero">${avatarHTML(leader, 96)}<span class="ls-crown">👑</span></div>
+    <div class="ls-title">${[...title].map((ch, i) => `<span style="animation-delay:${0.35 + i * 0.05}s">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('')}</div>
+    <div class="ls-name">${esc(nameOf(leader))} ${mine ? '— that’s you! 🎉' : 'takes the lead'}</div>`;
+  wrap.appendChild(splash);
+  setTimeout(() => splash.classList.add('out'), 2600);
+  setTimeout(() => splash.remove(), 3200);
+
+  // 2. A little camera shake, confetti cannons, and a burst around the runner.
+  wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake');
+  confettiCannons($('.confetti'), 110);
+  const runner = $(`.runner[data-uid="${CSS.escape(leader)}"]`);
+  if (runner) {
+    sparkleBurst(runner);
+    runner.classList.add('champ');
+    setTimeout(() => runner.classList.remove('champ'), 2400);
+  }
 }
 
 /* ---------- Events ---------- */
