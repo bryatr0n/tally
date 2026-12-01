@@ -3,6 +3,16 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-01',
+    title: 'Gentler food penalty',
+    changes: [
+      'Food no longer costs a point for missing your macro targets. It only costs −1 if you log nothing at all for Food 2 or more days in a row.',
+      'Any single macro number or food-group checkbox counts as logging, whether or not you hit the targets. Meeting all your targets still earns the Food point.',
+      'Days with nothing logged anywhere still never cost anything.',
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-01',
     title: 'Water penalty',

@@ -1,6 +1,6 @@
 // Offline support: the app shell is served network-first, falling back to the cache,
 // so updates show up right away when online and the app still opens offline.
-const CACHE = 'tally-v10';
+const CACHE = 'tally-v11';
 const SHELL = [
   './', './index.html', './styles.css', './race.css', './app.js', './race.js', './sync.js', './config.js', './changelog.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

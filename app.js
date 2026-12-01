@@ -36,7 +36,7 @@ const DEFAULT_GOALS = [
   { id: 'gym', icon: '🏋️', name: 'Gym', type: 'check', penalty: 'skip', rest: 2 },
   { id: 'bible', icon: '📖', name: 'Bible / time with God', type: 'check', penalty: 'streak', rest: 0 },
   { id: 'steps', icon: '👟', name: 'Steps', type: 'number', target: 8000, unit: 'steps', dir: 'min', quick: 0, floor: 5000, stretch: 10000 },
-  { id: 'food', icon: '🥗', name: 'Food / meals / macros', type: 'food', penalty: 'streak', food: FOOD_DEFAULT },
+  { id: 'food', icon: '🥗', name: 'Food / meals / macros', type: 'food', penalty: 'unlogged', food: FOOD_DEFAULT },
   { id: 'water', icon: '💧', name: 'Water', type: 'number', target: 64, unit: 'oz', dir: 'min', quick: 8, floor: null, floorPct: 75, stretch: null },
 ];
 
@@ -48,6 +48,7 @@ function upgradeGoals(goals) {
     const out = { ...g };
     if (g.id === 'food' && g.type === 'check') { out.type = 'food'; out.food = FOOD_DEFAULT; }
     ['floor', 'floorPct', 'stretch', 'penalty', 'rest'].forEach((k) => { if (out[k] === undefined && d[k] !== undefined) out[k] = d[k]; });
+    if (out.type === 'food' && out.penalty === 'streak') out.penalty = 'unlogged'; // v4: Food only penalizes logging nothing
     return out;
   });
 }
@@ -85,7 +86,7 @@ function nameOf(uid) {
 function goalsFor(uid) {
   const p = Store.item(`profile:${uid}`);
   if (!p || !Array.isArray(p.data.goals)) return DEFAULT_GOALS; // a profile may hold only a character
-  return p.data.v >= 3 ? p.data.goals : upgradeGoals(p.data.goals); // v3 added floorPct
+  return p.data.v >= 4 ? p.data.goals : upgradeGoals(p.data.goals); // v3 added floorPct, v4 Food's 'unlogged' penalty
 }
 const entryId = (uid, day) => `entry:${uid}:${day}`;
 const entryFor = (uid, day) => Store.item(entryId(uid, day));
@@ -100,7 +101,7 @@ function isMet(g, v) {
   if (g.type === 'food') {
     if (v === true) return true; // logged before the breakdown existed
     const subs = foodSubs(g);
-    return subs.length > 0 && v && typeof v === 'object' && subs.every((s) => numMet(s.dir, s.target, v[s.id]));
+    return Boolean(subs.length > 0 && v && typeof v === 'object' && subs.every((s) => numMet(s.dir, s.target, v[s.id])));
   }
   return numMet(g.dir, g.target, v);
 }
@@ -127,10 +128,26 @@ function missedOn(uid, day, goalId) {
   return !isMet(g, v) && !isRest(g, v);
 }
 
+// Was anything at all logged for a food goal? (Any macro number or food group counts, met or not.)
+function foodLogged(v) {
+  if (v === true) return true;
+  if (!v || typeof v !== 'object') return false;
+  return Object.entries(v).some(([k, x]) => (k === 'groups' ? Object.values(x || {}).some(Boolean) : has(x)));
+}
+// Was this goal left completely blank on that day? (Only days with something logged count.)
+function unloggedOn(uid, day, goalId) {
+  const e = entryFor(uid, day);
+  if (!e) return false;
+  const g = e.data.goals.find((x) => x.id === goalId);
+  if (!g || g.minor) return false;
+  return !foodLogged(e.data.values?.[goalId]);
+}
+
 // Penalty for one main goal on one day (0 or 1).
 function penaltyFor(uid, day, g, v) {
   if (g.minor) return 0;
   if (g.type === 'number') return belowFloor(g, v) ? 1 : 0;
+  if (g.penalty === 'unlogged') return !foodLogged(v) && unloggedOn(uid, addDays(day, -1), g.id) ? 1 : 0;
   if (isMet(g, v) || isRest(g, v)) return 0;
   if (g.penalty === 'skip') return 1;
   if (g.penalty === 'streak') return missedOn(uid, addDays(day, -1), g.id) ? 1 : 0;
@@ -398,6 +415,7 @@ function infoLines(g) {
   if (!g.minor && g.type !== 'number') {
     if (g.penalty === 'skip') lines.push(`−1 if skipped${g.rest > 0 ? ' without a rest day' : ''}.`);
     if (g.penalty === 'streak') lines.push('−1 for each missed day after the first one in a row.');
+    if (g.penalty === 'unlogged') lines.push('−1 only if you log nothing here 2+ days in a row. Missing your targets never costs a point; just track something.');
   }
   if (g.minor) lines.push('Extra: earns a bonus point, never costs one, and doesn’t affect a perfect day.');
   return lines;
@@ -408,7 +426,7 @@ function statusTags(g, s) {
   if (s.exceed) tags.push('<span class="tag"><span class="k-exceed">▲</span> exceeded</span>');
   if (s.pen && s.settled) tags.push('<span class="tag neg">−1</span>');
   if (s.pen && !s.settled) {
-    tags.push(`<span class="tag warn">⚠ ${g.type === 'number' ? 'below the floor' : 'not done yet'}</span>`);
+    tags.push(`<span class="tag warn">⚠ ${g.type === 'number' ? 'below the floor' : g.penalty === 'unlogged' ? 'nothing logged yet' : 'not done yet'}</span>`);
   }
   return tags.length ? `<div class="tags">${tags.join('')}</div>` : '';
 }
@@ -749,12 +767,14 @@ function openLog() {
 
 /* ---------- Goals editor ---------- */
 const sel = (a, b) => (a === b ? 'selected' : '');
-function penaltySelect(g) {
+function penaltySelect(g, food = false) {
+  if (food && g.type !== 'food') g = { ...g, penalty: 'unlogged' }; // a goal just switched to Food
   return `<label class="ge-field ge-pen">Penalty
     <select name="penalty">
       <option value="none" ${sel(g.penalty || 'none', 'none')}>None</option>
       <option value="skip" ${sel(g.penalty, 'skip')}>−1 if skipped</option>
       <option value="streak" ${sel(g.penalty, 'streak')}>−1 if missed 2+ days in a row</option>
+      ${food ? `<option value="unlogged" ${sel(g.penalty, 'unlogged')}>−1 if nothing logged 2+ days in a row</option>` : ''}
     </select></label>`;
 }
 
@@ -821,7 +841,7 @@ function goalEditorRow(g) {
       </div>`).join('')}
       <label class="ge-field">Food groups to check off <small>(optional, comma separated)</small>
         <input name="groups" value="${esc((food.groups || []).join(', '))}"></label>
-      <div class="ge-grid">${penaltySelect(g)}</div>
+      <div class="ge-grid">${penaltySelect(g, true)}</div>
     </div>
   </div>`;
 }
@@ -868,7 +888,7 @@ function saveGoals() {
   }
   const me = Store.me;
   const prev = Store.item(`profile:${me}`)?.data || {};
-  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 3, goals } }); // keeps the character
+  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 4, goals } }); // keeps the character
   const e = entryFor(me, today());
   if (e) Store.put({ ...e, data: { ...e.data, goals } });
   toast('Goals saved');

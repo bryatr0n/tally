@@ -8,7 +8,7 @@ Plain HTML/CSS/JS, no build step. Data syncs through the same Supabase project a
 - **Points:** 1 for each goal (or extra) you meet that day.
 - **★ Perfect day:** 1 when every main goal is met. A gym rest day keeps a perfect day alive but earns no point.
 - **▲ Exceed:** 1 for each stretch target you reach (e.g. 8+ hours of sleep, 10k+ steps).
-- **Penalties:** −1 for landing on or past a floor (e.g. 5 hours of sleep or less), skipping the gym without a rest day, or missing Bible/Food two or more days in a row. They settle when the day ends; days with nothing logged never cost anything.
+- **Penalties:** −1 for landing on or past a floor (e.g. 5 hours of sleep or less), skipping the gym without a rest day, missing Bible two or more days in a row, logging less than 75% of your water goal, or logging nothing at all for Food two or more days in a row (missing macro targets never costs a point). They settle when the day ends; days with nothing logged never cost anything.
 - **Extras** (reading, stretching…) earn points but never cost any and don't affect a perfect day.
 - **Rewards** cost any mix of points, ★ and ▲. For shared rewards, each of you pays the full cost from your own points, so one can't carry the other.
 - **Milestones** are totals to reach (for example 500 points together). Reaching one doesn't spend anything.

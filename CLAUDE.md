@@ -41,7 +41,8 @@ Everything is a row in `tally_items` `{ id, kind, owner, data, deleted, updated_
 - `profile:<uid>`: `{ v: 2, goals: [...] }`. If it's missing, `DEFAULT_GOALS` applies. Profiles without `v: 2` are upgraded on read by `upgradeGoals()`, which fills in the new fields.
   - Every goal: `{ id, icon, name, type: 'check'|'number'|'food', minor }`. `minor` marks an "extra": it earns points, never costs any, and isn't part of a perfect day.
   - `number`: `target, unit, dir: 'min'|'max', quick, stretch (▲ at), floor (−1 at or past)`, or `floorPct` instead (−1 under that % of the target; Water defaults to 75). `floor` wins if both are set.
-  - Profiles are now `v: 3`; older ones are upgraded on read, and `upgradeGoals()` fills in only fields that are missing.
+  - Profiles are now `v: 4`. Older ones are upgraded on read: `upgradeGoals()` fills in only fields that are missing, and v4 also switches Food's `streak` penalty to `unlogged`.
+  - Food's penalty `unlogged` is −1 when nothing at all is logged for it (no macro number, no group) on this day and the previous logged day. Missing targets never costs a point.
   - `check`: `penalty: 'none'|'skip'|'streak', rest` (rest days per Mon–Sun week)
   - `food`: `food: { subs: [{ id, name, unit, dir, target }], groups: [names] }, penalty`. It is met when every sub with a target is met; groups are optional.
 - `entry:<uid>:<YYYY-MM-DD>`: `{ date, values, goals: <snapshot>, note }`.
