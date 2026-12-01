@@ -146,13 +146,19 @@ function renderToday() {
     </div>
     <p>${p.perfect ? '🎉 Perfect day! +1 bonus point' : `${p.met} of ${goals.length} goals met${goals.length ? ` · meet all ${goals.length} for a bonus point` : ''}`}</p>`;
 
-  // Don't rebuild the list while someone is typing in it.
+  // Don't rebuild the list while someone is typing in it. (A clicked button also holds focus on
+  // desktop browsers, unlike iOS, so only text fields count; button focus is put back afterwards.)
   const list = $('#goals');
-  if (!list.contains(document.activeElement)) {
+  const active = document.activeElement;
+  const inList = list.contains(active);
+  if (!(inList && active.matches('input'))) {
     const values = entryFor(uid, day)?.data.values || {};
     const edit = canEdit();
+    const refocus = inList && active.matches('button[data-goal]')
+      ? `button.${active.classList[0]}[data-goal="${CSS.escape(active.dataset.goal)}"]` : null;
     list.innerHTML = goals.map((g) => goalRow(g, values[g.id], edit)).join('')
       || '<li class="empty">No goals yet. Add some in ⋯ → My goals.</li>';
+    if (refocus) list.querySelector(refocus)?.focus();
   }
 
   const note = $('#dayNote');
