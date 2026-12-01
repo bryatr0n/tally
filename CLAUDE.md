@@ -16,6 +16,12 @@ Built the same way as Shelf (`../Reading Tracker`): vanilla HTML/CSS/JS, no buil
 - `index.html`: markup and dialogs (menu, goals editor, reward editor)
 - `app.js`: Today / Rewards / History tabs, points math, editors
 - `sync.js`: `window.Store`, a local-first store plus Supabase sync through plain `fetch` (Auth + REST)
+- `race.js` / `race.css`: characters and the weekly race. They load after app.js and use its globals.
+  - Characters are stored in `profile.data.avatar`, as `{ kind: 'char', color, ears, face, hat }` or `{ kind: 'photo', src }` (a 256px JPEG data URL).
+  - The race uses this week's regular pts, Mon–Sun. The finish is 7 × the most goals either person has.
+  - The course is seeded from the week's Monday, so both phones see the same map. The season comes from the week's Thursday.
+  - "Last seen" positions for the move and lead-change animations are kept per device in `tally.race.strip` / `tally.race.map`.
+  - **Profile writes must merge** (`{ ...prev, ... }`): goals and the avatar share the item.
 - `changelog.js`: `window.TALLY_CHANGELOG`, newest first. The first entry's version is the app version. `tally.seenVersion` in localStorage drives the "new" dot on ⋯.
 - `config.js`: Supabase URL + publishable key (same project as Shelf; public by design, RLS protects data)
 - `supabase/setup.sql`: `tally_members` (the allowlist), `tally_items`, RLS, and the last-write-wins trigger

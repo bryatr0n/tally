@@ -14,6 +14,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="race.css">
 </head>
 <body>
   <!-- Signed out -->
@@ -63,7 +64,11 @@
         <textarea id="dayNote" rows="2" placeholder="How did today go?"></textarea>
         <h2 class="section-title">This week</h2>
         <div id="week" class="week"></div>
+        <section id="raceStrip" class="race-strip" role="button" tabindex="0" aria-label="Weekly race. Open the race map."></section>
       </section>
+
+      <!-- Weekly race map (opened from the race strip) -->
+      <section id="tab-race" class="panel" hidden></section>
 
       <!-- Rewards -->
       <section id="tab-rewards" class="panel" hidden>
@@ -89,6 +94,12 @@
       <div id="pushBox"></div>
     </section>
     <div id="menuBody"></div>
+  </dialog>
+
+  <!-- Character maker -->
+  <dialog id="charDialog" class="sheet">
+    <div class="sheet-head"><h2>My character</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div id="charBody"></div>
   </dialog>
 
   <!-- Update log -->
@@ -148,6 +159,7 @@
   <script src="changelog.js"></script>
   <script src="sync.js"></script>
   <script src="app.js"></script>
+  <script src="race.js"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   </script>

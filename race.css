@@ -1,0 +1,108 @@
+/* Characters and the weekly race (race.js). Colors come from the tokens in styles.css. */
+
+/* ---------- Characters ---------- */
+.avatar { display: inline-block; flex: none; border-radius: 50%; overflow: visible; line-height: 0; vertical-align: middle; }
+.avatar.photo { object-fit: cover; border-radius: 50%; overflow: hidden; clip-path: circle(50%); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.char-svg { display: block; overflow: visible; }
+.who-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.people .pts { white-space: nowrap; }
+.people button { padding-left: 10px; padding-right: 12px; }
+@media (max-width: 420px) { .people .you { display: none; } }
+.char-preview { display: grid; place-items: center; padding: 8px 0 12px; }
+.char-preview .avatar { animation: bob 2.4s ease-in-out infinite; }
+.char-tabs { display: flex; gap: 2px; background: var(--surface-2); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.char-tabs button { flex: 1; border: 0; background: none; border-radius: 8px; min-height: 36px; font-weight: 600; color: var(--text-2); }
+.char-tabs button[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.char-h { margin: 10px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.char-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); padding: 0; }
+.swatch[aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent); }
+.file-btn { display: grid; place-items: center; cursor: pointer; color: var(--text); font-size: 1rem; }
+#charBody .sheet-foot { margin-top: 12px; }
+
+/* ---------- Weekly race strip (bottom of Today) ---------- */
+.race-strip {
+  margin-top: 20px; padding: 12px 14px 10px; border-radius: var(--radius); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); position: relative;
+}
+.race-strip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.rs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rs-head .section-title { margin: 0; }
+.rs-sub { font-size: 0.8rem; color: var(--muted); }
+.rs-track { position: relative; margin: 14px 0 6px; padding-right: 26px; display: grid; gap: 8px; }
+.rs-lane { position: relative; height: 40px; border-bottom: 2px dashed var(--line); }
+.rs-runner {
+  position: absolute; bottom: 2px; left: calc(var(--p, 0) * (100% - 36px));
+  transition: left 1.2s cubic-bezier(.2, .8, .2, 1); display: grid; place-items: center;
+}
+.rs-runner .avatar { animation: bob 1.8s ease-in-out infinite; }
+.rs-lane:nth-child(2) .rs-runner .avatar { animation-delay: -.6s; }
+.rs-crown { position: absolute; top: -14px; font-size: 14px; opacity: 0; transform: scale(.4); transition: opacity .3s, transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.rs-lane.lead .rs-crown { opacity: 1; transform: scale(1); }
+.rs-flag { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 20px; }
+.rs-board { display: flex; justify-content: space-between; gap: 12px; font-size: 0.85rem; }
+.rs-row { display: flex; gap: 6px; align-items: baseline; color: var(--text-2); }
+.rs-pts { color: var(--text); font-variant-numeric: tabular-nums; }
+.rs-banner, .map-banner {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 3;
+  background: #232323; color: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 0.9rem;
+  white-space: nowrap; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .25);
+}
+.rs-banner.pop, .map-banner.pop { animation: pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* ---------- Race map screen ---------- */
+.race-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.race-head h2 { margin: 0; font-size: 1.2rem; }
+.race-head small { color: var(--muted); }
+.map-wrap { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.race-map { display: block; width: 100%; height: auto; }
+@media (prefers-color-scheme: dark) { .race-map { filter: brightness(.88) saturate(.95); } }
+.runner .bob { animation: bob 1.8s ease-in-out infinite; }
+.runner:nth-child(2) .bob { animation-delay: -.7s; }
+.runner.running .bob { animation: hop .32s ease-in-out infinite; }
+.runner-name { font-size: 10px; font-weight: 800; fill: #232323; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.gain { font-size: 13px; font-weight: 900; opacity: 0; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.gain.up { fill: #0b7a52; }
+.gain.down { fill: #c4312f; }
+.gain.show { animation: rise 2.2s ease-out forwards; }
+.crown { transform-box: fill-box; transform-origin: center; animation: grow .6s cubic-bezier(.3, 1.6, .5, 1); }
+.weather .fall { animation: fall linear infinite; }
+.weather .spin { transform-box: fill-box; transform-origin: center; }
+.sun { transform-box: fill-box; transform-origin: center; animation: spin 40s linear infinite; }
+.wave { animation: wave 3s ease-in-out infinite; }
+.cloud { animation: drift 30s ease-in-out infinite alternate; }
+.cloud.slow { animation-duration: 45s; }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; animation: confetti 2.4s ease-in forwards; }
+
+.standings { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.standings li { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.standings li.lead { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.medal { font-size: 1.3rem; }
+.st-main { flex: 1; display: grid; min-width: 0; }
+.st-main small { color: var(--muted); }
+.st-pts { display: grid; justify-items: end; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-pts strong { font-size: 1.4rem; }
+.st-pts small { color: var(--muted); }
+.st-extra { font-size: 0.8rem; color: var(--text-2); }
+.race-days { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.race-days th, .race-days td { padding: 6px 4px; text-align: center; border-top: 1px solid var(--line); }
+.race-days thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.race-days th[scope=row] { width: 36px; }
+.wins { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pop { 0% { transform: translateX(-50%) scale(.3); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes grow { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes rise { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes fall { from { transform: translate(0, -20px) rotate(0deg); } to { transform: translate(18px, 600px) rotate(360deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes wave { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-15px); } }
+@keyframes drift { from { transform: translateX(-20px); } to { transform: translateX(30px); } }
+@keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), 480px) rotate(var(--r)); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar, .rs-runner .avatar, .runner .bob, .sun, .wave, .cloud, .char-preview .avatar { animation: none !important; }
+  .rs-runner { transition: none; }
+}

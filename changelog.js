@@ -3,6 +3,18 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.4.0',
+    date: '2026-12-01',
+    title: 'Characters and the weekly race',
+    changes: [
+      'Make your own character in ⋯ → My character: pick a color, ears, face and hat (or tap 🎲 Surprise me), or use a photo instead.',
+      'Weekly race at the bottom of Today: your characters run toward the finish as you earn points this week (Monday to Sunday). The finish line is a perfect week.',
+      'Tap the race to open the race map: a new trail every Monday, themed by the real season. Winter brings snowy pines, spring meadows, summer beaches and fall forests.',
+      'Characters run along the trail to catch up on new points, and taking the lead gets a crown, a banner and confetti.',
+      'The race map also shows standings, points day by day, and how many weeks each of you has won.',
+    ],
+  },
+  {
     version: '1.3.1',
     date: '2026-12-01',
     title: 'Cleaner goal cards',

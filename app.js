@@ -84,8 +84,8 @@ function nameOf(uid) {
 /* ---------- Goals and entries ---------- */
 function goalsFor(uid) {
   const p = Store.item(`profile:${uid}`);
-  if (!p) return DEFAULT_GOALS;
-  return p.data.v >= 2 ? p.data.goals : upgradeGoals(p.data.goals || []);
+  if (!p || !Array.isArray(p.data.goals)) return DEFAULT_GOALS; // a profile may hold only a character
+  return p.data.v >= 2 ? p.data.goals : upgradeGoals(p.data.goals);
 }
 const entryId = (uid, day) => `entry:${uid}:${day}`;
 const entryFor = (uid, day) => Store.item(entryId(uid, day));
@@ -274,6 +274,8 @@ function render() {
   if (state.tab === 'today') renderToday();
   if (state.tab === 'rewards') renderRewards();
   if (state.tab === 'history') renderHistory();
+  if (state.tab === 'race' && typeof renderRace === 'function') renderRace();
+  if (state.tab === 'today' && typeof renderRaceStrip === 'function') renderRaceStrip();
   if ($('#menuDialog').open) renderMenu();
 }
 
@@ -290,7 +292,7 @@ function renderToday() {
   $('#people').innerHTML = people().map((id) => {
     const p = dayPoints(id, day);
     return `<button role="tab" data-person="${esc(id)}" aria-selected="${id === uid}">
-      <span>${esc(nameOf(id))}${id === Store.me ? ' <small>(you)</small>' : ''}</span>
+      <span class="who-name">${typeof avatarHTML === 'function' ? avatarHTML(id, 26) : ''}<span>${esc(nameOf(id))}${id === Store.me ? ' <small class="you">(you)</small>' : ''}</span></span>
       <span class="pts">${p.isPerfect ? '<span class="k-perfect" aria-label="Perfect day">★</span> ' : ''}${fmt(p.pts)}<small> pts</small></span></button>`;
   }).join('');
 
@@ -601,6 +603,7 @@ function renderMenu() {
     <p class="who">Signed in as <strong>${esc(Store.session.user.email)}</strong>${Store.isDev ? ' <span class="badge">test server</span>' : ''}<br>
       <span class="${s.state === 'error' ? 'err' : 'muted'}">${line}</span></p>
     <button class="menu-item" id="openGoals">My goals</button>
+    <button class="menu-item" id="openChar">My character</button>
     <button class="menu-item" id="openLog">Update log <span class="ver">v${esc(APP_VERSION)}</span>${hasUnseenUpdate() ? '<span class="dot" aria-label="New"></span>' : ''}</button>
     <button class="menu-item" id="syncNowBtn">Sync now</button>
     <button class="menu-item" id="pwToggle">Change password</button>
@@ -838,7 +841,8 @@ function saveGoals() {
     goals.push(g);
   }
   const me = Store.me;
-  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { v: 2, goals } });
+  const prev = Store.item(`profile:${me}`)?.data || {};
+  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 2, goals } }); // keeps the character
   const e = entryFor(me, today());
   if (e) Store.put({ ...e, data: { ...e.data, goals } });
   toast('Goals saved');
