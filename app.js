@@ -256,7 +256,7 @@ function setFood(uid, day, goalId, key, value) {
 }
 
 /* ---------- App state ---------- */
-const state = { tab: 'today', day: today(), person: null, open: {} };
+const state = { tab: 'today', day: today(), person: null, open: {}, info: {} };
 const viewing = () => state.person || Store.me;
 const canEdit = () => viewing() === Store.me;
 
@@ -354,30 +354,41 @@ function renderToday() {
   }).join('');
 }
 
-function ruleText(g) {
-  const bits = [];
-  if (g.type === 'check') {
-    bits.push('Done / not done');
-    if (g.rest > 0 && !g.minor) bits.push(`${g.rest} rest day${g.rest === 1 ? '' : 's'} a week`);
-    if (!g.minor && g.penalty === 'skip') bits.push('−1 if skipped');
-    if (!g.minor && g.penalty === 'streak') bits.push('−1 if missed 2+ days in a row');
-  } else if (g.type === 'food') {
-    const subs = foodSubs(g);
-    bits.push(subs.length ? 'Tap to log macros & food groups' : 'No targets set');
-    if (!g.minor && g.penalty === 'streak') bits.push('−1 if missed 2+ days in a row');
-    if (!g.minor && g.penalty === 'skip') bits.push('−1 if missed');
-  } else {
-    const u = esc(g.unit);
-    bits.push(g.dir === 'max' ? `At most ${fmt(g.target)} ${u}` : `${fmt(g.target)}+ ${u}`);
-    if (has(g.stretch)) bits.push(`<span class="k-exceed">▲</span>${g.dir === 'max' ? ` ≤ ${fmt(g.stretch)}` : ` ${fmt(g.stretch)}+`}`);
-    if (has(g.floor) && !g.minor) bits.push(`−1 ${g.dir === 'max' ? 'at' : 'at'} ${fmt(g.floor)}${g.dir === 'max' ? '+' : ' or less'}`);
+// The one line under a goal's name: its target, or whether it's done.
+function mainLine(g, s) {
+  if (g.type === 'number') return g.dir === 'max' ? `At most ${fmt(g.target)} ${esc(g.unit)}` : `${fmt(g.target)}+ ${esc(g.unit)}`;
+  if (s.rest) return '<span class="state rest">Rest day</span>';
+  if (s.met) return '<span class="state done">Complete</span>';
+  if (g.type === 'food' && !state.open[g.id]) return 'Incomplete · tap to log';
+  return 'Incomplete';
+}
+
+// Everything else about a goal, shown under the ⓘ button.
+function infoLines(g) {
+  const lines = [];
+  const u = esc(g.unit || '');
+  if (g.type === 'number') {
+    if (has(g.stretch)) lines.push(`<span class="k-exceed">▲</span> Exceed point at ${g.dir === 'max' ? `${fmt(g.stretch)} ${u} or less` : `${fmt(g.stretch)}+ ${u}`}`);
+    if (has(g.floor) && !g.minor) lines.push(`−1 at ${g.dir === 'max' ? `${fmt(g.floor)}+ ${u}` : `${fmt(g.floor)} ${u} or less`}`);
   }
-  return bits.join(' · ');
+  if (g.type === 'food') {
+    const subs = foodSubs(g);
+    if (subs.length) lines.push(`Complete when every target is met: ${subs.map((x) => `${esc(x.name)} ${x.dir === 'max' ? '≤' : '≥'} ${fmt(x.target)} ${esc(x.unit)}`).join(', ')}`);
+    if (g.food?.groups?.length) lines.push('Food groups are optional and don’t affect points.');
+  }
+  if (g.type === 'check' && g.rest > 0 && !g.minor) {
+    lines.push(`${g.rest} rest day${g.rest === 1 ? '' : 's'} a week. A rest day keeps your perfect day but doesn’t earn the point.`);
+  }
+  if (!g.minor && g.type !== 'number') {
+    if (g.penalty === 'skip') lines.push(`−1 if skipped${g.rest > 0 ? ' without a rest day' : ''}.`);
+    if (g.penalty === 'streak') lines.push('−1 for each missed day after the first one in a row.');
+  }
+  if (g.minor) lines.push('Extra: earns a bonus point, never costs one, and doesn’t affect a perfect day.');
+  return lines;
 }
 
 function statusTags(g, s) {
   const tags = [];
-  if (s.rest) tags.push('<span class="tag">Rest day</span>');
   if (s.exceed) tags.push('<span class="tag"><span class="k-exceed">▲</span> exceeded</span>');
   if (s.pen && s.settled) tags.push('<span class="tag neg">−1</span>');
   if (s.pen && !s.settled) {
@@ -434,12 +445,16 @@ function goalRow(g, v, edit, s, uid, day) {
   } else {
     control = `<span class="num-ro">${has(v) ? fmt(v) : '—'}</span>`;
   }
+  const info = infoLines(g);
+  const infoOpen = info.length && state.info[g.id];
+  const infoBtn = info.length
+    ? `<button class="info-btn" data-info="${id}" data-goal="${id}" aria-expanded="${Boolean(infoOpen)}" aria-label="More about ${esc(g.name)}">i</button>` : '';
   return `<li class="goal ${met ? 'met' : ''} ${s.rest ? 'rested' : ''} ${g.minor ? 'minor' : ''} ${g.type === 'food' ? 'expandable' : ''}">
     <div class="g-row" ${g.type === 'food' ? `data-expand-row="${id}"` : ''}>
       <span class="g-icon" aria-hidden="true">${esc(g.icon || '•')}</span>
-      <div class="g-main"><div class="g-name">${esc(g.name)}</div><div class="g-target">${ruleText(g)}</div>${statusTags(g, s)}</div>
+      <div class="g-main"><div class="g-name">${esc(g.name)}${infoBtn}</div><div class="g-target">${mainLine(g, s)}</div>${statusTags(g, s)}</div>
       ${control}
-    </div>${extra}</li>`;
+    </div>${infoOpen ? `<ul class="g-info">${info.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}${extra}</li>`;
 }
 
 function renderRewards() {
@@ -950,6 +965,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  if (t.dataset.info) { state.info[t.dataset.info] = !state.info[t.dataset.info]; render(); return; }
   if (t.matches('[data-expand]')) { state.open[t.dataset.goal] = !state.open[t.dataset.goal]; render(); return; }
   if (t.closest('#goals') && canEdit()) {
     const cur = entryFor(Store.me, state.day)?.data.values?.[t.dataset.goal];

@@ -3,6 +3,15 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.3.1',
+    date: '2026-12-01',
+    title: 'Cleaner goal cards',
+    changes: [
+      'Each goal now shows just its main target. Tap the ⓘ next to a goal’s name for the rest: exceed points, penalties, rest days and food targets.',
+      'Done / not done goals now say “Incomplete” and switch to “Complete” when you check them off (or “Rest day” for a gym rest day).',
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-01',
     title: 'Notifications',
