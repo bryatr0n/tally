@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tally</title>
+  <meta name="description" content="Daily goals and rewards for two.">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tally">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Signed out -->
+  <section id="signin" class="signin" hidden>
+    <div class="signin-card">
+      <img src="icons/icon.svg" alt="" width="56" height="56">
+      <h1>Tally</h1>
+      <p class="muted">Daily goals and rewards for two.</p>
+      <form id="signinForm">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" type="submit">Sign in</button>
+        <p id="signinMsg" class="hint" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Signed in -->
+  <div id="app" hidden>
+    <header class="top">
+      <h1 class="brand"><img src="icons/icon.svg" alt="" width="24" height="24">Tally</h1>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="today" aria-selected="true">Today</button>
+        <button role="tab" data-tab="rewards" aria-selected="false">Rewards</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+      </nav>
+      <button id="menuBtn" class="icon-btn" aria-label="Menu">⋯</button>
+    </header>
+
+    <main>
+      <p id="notMember" class="banner" hidden>
+        This account isn’t on Tally’s member list yet. Add it with the last step of <code>supabase/setup.sql</code>.
+      </p>
+
+      <!-- Today -->
+      <section id="tab-today" class="panel">
+        <div class="day-nav">
+          <button class="icon-btn" id="prevDay" aria-label="Previous day">‹</button>
+          <button id="dayLabel" class="day-label" aria-label="Go to today"></button>
+          <button class="icon-btn" id="nextDay" aria-label="Next day">›</button>
+        </div>
+        <div id="people" class="people" role="tablist" aria-label="Whose day"></div>
+        <div id="dayScore" class="day-score"></div>
+        <ul id="goals" class="goals"></ul>
+        <label class="note-label" for="dayNote">Note</label>
+        <textarea id="dayNote" rows="2" placeholder="How did today go?"></textarea>
+        <h2 class="section-title">This week</h2>
+        <div id="week" class="week"></div>
+      </section>
+
+      <!-- Rewards -->
+      <section id="tab-rewards" class="panel" hidden>
+        <div id="balances" class="balances"></div>
+        <div id="rewardLists"></div>
+        <button class="btn wide" id="addReward">+ Add reward or milestone</button>
+        <h2 class="section-title">Claimed</h2>
+        <ul id="claims" class="claims"></ul>
+      </section>
+
+      <!-- History -->
+      <section id="tab-history" class="panel" hidden>
+        <div id="history"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Menu -->
+  <dialog id="menuDialog" class="sheet">
+    <div class="sheet-head"><h2>Menu</h2><button class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div id="menuBody"></div>
+  </dialog>
+
+  <!-- Goals editor -->
+  <dialog id="goalsDialog" class="sheet">
+    <form id="goalsForm" method="dialog">
+      <div class="sheet-head"><h2>My goals</h2><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
+      <p class="hint left">Changes apply from today on. Past days keep the goals they were logged with.</p>
+      <div id="goalRows"></div>
+      <button class="btn wide" type="button" id="addGoal">+ Add goal</button>
+      <div class="sheet-foot">
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Reward editor -->
+  <dialog id="rewardDialog" class="sheet small">
+    <form id="rewardForm" method="dialog">
+      <div class="sheet-head"><h2 id="rewardTitle">New reward</h2><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
+      <label>Name<input name="title" required maxlength="80" placeholder="Dinner out"></label>
+      <fieldset class="seg">
+        <legend>Type</legend>
+        <label><input type="radio" name="type" value="reward" checked> Reward <small>spend points</small></label>
+        <label><input type="radio" name="type" value="milestone"> Milestone <small>reach a total</small></label>
+      </fieldset>
+      <fieldset class="seg">
+        <legend>For</legend>
+        <label><input type="radio" name="who" value="me" checked> Just me</label>
+        <label><input type="radio" name="who" value="shared"> Both of us</label>
+      </fieldset>
+      <label><span id="pointsLabel">Points</span><input name="points" type="number" inputmode="numeric" min="1" max="100000" required></label>
+      <p id="rewardHint" class="hint left"></p>
+      <div class="sheet-foot">
+        <button class="btn danger" type="button" id="deleteReward" hidden>Delete</button>
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
+</body>
+</html>
