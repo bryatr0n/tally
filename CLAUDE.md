@@ -5,6 +5,7 @@ Built the same way as Shelf (`../Reading Tracker`): vanilla HTML/CSS/JS, no buil
 
 ## Workflow
 
+- **Every user-facing change gets an entry at the top of `changelog.js`** (shown in ⋯ → Update log). Bump the version: minor for features, patch for fixes. Write it in plain words for Carleigh as well as the owner.
 - Deploy = push to `main`; GitHub Pages serves the repo root (planned: `bryatr0n/tally` → https://bryatr0n.github.io/tally/).
   On Windows, `gh` is at `C:\Program Files\GitHub CLI\gh.exe` and not on the Bash PATH.
 - Local preview: `python -m http.server 5180`. `.claude/launch.json` (gitignored) has `tally` and `tally-mock-db` configs.
@@ -15,6 +16,7 @@ Built the same way as Shelf (`../Reading Tracker`): vanilla HTML/CSS/JS, no buil
 - `index.html`: markup and dialogs (menu, goals editor, reward editor)
 - `app.js`: Today / Rewards / History tabs, points math, editors
 - `sync.js`: `window.Store`, a local-first store plus Supabase sync through plain `fetch` (Auth + REST)
+- `changelog.js`: `window.TALLY_CHANGELOG`, newest first. The first entry's version is the app version. `tally.seenVersion` in localStorage drives the "new" dot on ⋯.
 - `config.js`: Supabase URL + publishable key (same project as Shelf; public by design, RLS protects data)
 - `supabase/setup.sql`: `tally_members` (the allowlist), `tally_items`, RLS, and the last-write-wins trigger
 - `dev/mock_server.py`: in-memory fake Supabase for testing

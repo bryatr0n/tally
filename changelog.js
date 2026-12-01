@@ -1,0 +1,49 @@
+// What's changed in Tally, newest first. Shown in ⋯ → Update log.
+// With every update: add an entry at the top and bump the version
+// (major.minor.patch: minor for new features, patch for fixes).
+window.TALLY_CHANGELOG = [
+  {
+    version: '1.2.0',
+    date: '2026-12-01',
+    title: 'Update log',
+    changes: [
+      'New ⋯ → Update log, so you can both see what’s changed. A dot on ⋯ means there’s something new.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-12-01',
+    title: 'Points update',
+    changes: [
+      'Three kinds of points: regular points for each goal met, ★ perfect-day points, and ▲ exceed points for beating a stretch target (e.g. 8+ hours of sleep, 10k+ steps).',
+      'A perfect day now earns 1★ instead of a bonus regular point.',
+      'Penalties: −1 for landing at or below a floor (e.g. 5 hours of sleep or less, 5k steps or less). Between the floor and the goal costs nothing.',
+      'Gym: skipping without a rest day is −1. Bible and Food: −1 for each missed day after the first one in a row.',
+      'Penalties only count once the day is over, and days with nothing logged never cost anything.',
+      'Gym rest days (2 a week by default): a rest day keeps your perfect day but doesn’t earn the gym point.',
+      'Extras: tick “Extra” on a goal (like reading or stretching) to earn bonus points that never cost anything or affect a perfect day.',
+      'Rewards and milestones can cost any mix of points, ★ and ▲.',
+      'Shared rewards: each of you pays the full cost from your own points, so one person can’t carry the other.',
+      'Food breakdown: tap Food to log calories, protein, sugar and fiber against your own targets, and check off food groups.',
+      'All of these are adjustable in ⋯ → My goals. ⋯ → How points work explains the rules.',
+    ],
+  },
+  {
+    version: '1.0.1',
+    date: '2026-12-01',
+    title: 'Fix',
+    changes: [
+      'On computers, goal checkmarks now show up the moment you click them.',
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-01',
+    title: 'Tally launches',
+    changes: [
+      'Daily goals for both of you: Sleep, Gym, Bible / time with God, Steps, Food and Water.',
+      'Points for goals met, personal and shared rewards, milestones, and a history of the last 12 weeks.',
+      'Separate logins; you can see each other’s days but only edit your own.',
+    ],
+  },
+];

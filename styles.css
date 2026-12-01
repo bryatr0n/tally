@@ -345,6 +345,17 @@ fieldset.seg small { color: var(--muted); width: 100%; }
 fieldset.costs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 fieldset.costs legend { font-size: 0.9rem; color: var(--text-2); margin-bottom: 4px; padding: 0; }
 fieldset.costs input { min-width: 0; }
+#menuBtn { position: relative; }
+#menuBtn.new:not(.alert)::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.menu-item .ver { color: var(--muted); font-weight: 400; font-size: 0.85rem; margin-left: 6px; }
+.menu-item .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.badge.new { background: var(--accent); color: var(--accent-ink); vertical-align: middle; }
+#logBody { display: grid; gap: 4px; }
+.log-entry { padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
+.log-entry:last-child { border-bottom: 0; }
+.log-entry h3 { margin: 0; font-size: 1rem; }
+.log-meta { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
+.log-entry ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.9rem; color: var(--text-2); }
 .how { margin-top: 8px; font-size: 0.85rem; color: var(--text-2); }
 .how summary { cursor: pointer; padding: 8px 12px; font-weight: 600; color: var(--text); }
 .how ul { margin: 0; padding: 0 12px 0 28px; display: grid; gap: 6px; }

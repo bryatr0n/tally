@@ -267,6 +267,7 @@ function render() {
   if (!signedIn) return;
   if (!people().includes(state.person)) state.person = Store.me;
   $('#notMember').hidden = !(Store.status.state === 'ok' && !Store.members.some((m) => m.user_id === Store.me));
+  $('#menuBtn').classList.toggle('new', hasUnseenUpdate());
   $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
   $$('.panel').forEach((p) => { p.hidden = p.id !== `tab-${state.tab}`; });
   if (state.tab === 'today') renderToday();
@@ -577,6 +578,7 @@ function renderMenu() {
     <p class="who">Signed in as <strong>${esc(Store.session.user.email)}</strong>${Store.isDev ? ' <span class="badge">test server</span>' : ''}<br>
       <span class="${s.state === 'error' ? 'err' : 'muted'}">${line}</span></p>
     <button class="menu-item" id="openGoals">My goals</button>
+    <button class="menu-item" id="openLog">Update log <span class="ver">v${esc(APP_VERSION)}</span>${hasUnseenUpdate() ? '<span class="dot" aria-label="New"></span>' : ''}</button>
     <button class="menu-item" id="syncNowBtn">Sync now</button>
     <button class="menu-item" id="pwToggle">Change password</button>
     <form id="pwForm" class="pw" hidden>
@@ -592,6 +594,28 @@ function renderMenu() {
         <li><strong>Penalties (−1):</strong> landing on or past a floor, skipping a goal marked “−1 if skipped”, or missing one marked “2+ days in a row” for a second day running. They settle when the day ends, and days with nothing logged never cost anything.</li>
         <li><strong>Rewards</strong> can cost any mix of the three. For shared rewards, each of you pays the full cost from your own points.</li>
       </ul></details>`;
+}
+
+/* ---------- Update log ---------- */
+const LOG = window.TALLY_CHANGELOG || [];
+const APP_VERSION = LOG[0]?.version || '';
+const SEEN_KEY = 'tally.seenVersion';
+function hasUnseenUpdate() {
+  try { return Boolean(APP_VERSION) && localStorage.getItem(SEEN_KEY) !== APP_VERSION; } catch { return false; }
+}
+function openLog() {
+  const fresh = hasUnseenUpdate();
+  let seen = null;
+  try { seen = localStorage.getItem(SEEN_KEY); localStorage.setItem(SEEN_KEY, APP_VERSION); } catch { /* ignore */ }
+  const seenIdx = LOG.findIndex((x) => x.version === seen);
+  $('#logBody').innerHTML = LOG.map((x, i) => `
+    <section class="log-entry">
+      <h3>${esc(x.title)} ${fresh && (seenIdx === -1 ? i === 0 : i < seenIdx) ? '<span class="badge new">New</span>' : ''}</h3>
+      <p class="log-meta">Version ${esc(x.version)} · ${esc(parseDay(x.date).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }))}</p>
+      <ul>${x.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+    </section>`).join('');
+  $('#menuBtn').classList.remove('new');
+  openDialog($('#logDialog'));
 }
 
 /* ---------- Goals editor ---------- */
@@ -848,6 +872,7 @@ document.addEventListener('click', (e) => {
 
   // Menu
   if (t.id === 'openGoals') { $('#menuDialog').close(); openGoals(); return; }
+  if (t.id === 'openLog') { $('#menuDialog').close(); openLog(); return; }
   if (t.id === 'syncNowBtn') { Store.syncNow(); return; }
   if (t.id === 'pwToggle') { const f = $('#pwForm'); f.hidden = !f.hidden; if (!f.hidden) f.pw.focus(); return; }
   if (t.id === 'signOutBtn') {
