@@ -3,6 +3,16 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.5.0',
+    date: '2026-12-01',
+    title: 'Water penalty',
+    changes: [
+      'Water now has a penalty: −1 if you drink less than 75% of your water goal that day. It follows your own goal, so it moves if you change your target.',
+      'Like the other penalties, it only counts once the day is over, and days with nothing logged never cost anything. It starts today; past days aren’t affected.',
+      'Any number goal can now use a percent penalty: in ⋯ → My goals, set “−1 penalty” to “% of the goal”. Tap the ⓘ on Water to see your cutoff.',
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-01',
     title: 'Bigger lead-change party',

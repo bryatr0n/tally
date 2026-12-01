@@ -37,7 +37,7 @@ const DEFAULT_GOALS = [
   { id: 'bible', icon: '📖', name: 'Bible / time with God', type: 'check', penalty: 'streak', rest: 0 },
   { id: 'steps', icon: '👟', name: 'Steps', type: 'number', target: 8000, unit: 'steps', dir: 'min', quick: 0, floor: 5000, stretch: 10000 },
   { id: 'food', icon: '🥗', name: 'Food / meals / macros', type: 'food', penalty: 'streak', food: FOOD_DEFAULT },
-  { id: 'water', icon: '💧', name: 'Water', type: 'number', target: 64, unit: 'oz', dir: 'min', quick: 8, floor: null, stretch: null },
+  { id: 'water', icon: '💧', name: 'Water', type: 'number', target: 64, unit: 'oz', dir: 'min', quick: 8, floor: null, floorPct: 75, stretch: null },
 ];
 
 // Goals saved before points v2 get the new settings filled in (without overriding anything they set).
@@ -47,7 +47,7 @@ function upgradeGoals(goals) {
     if (!d) return g;
     const out = { ...g };
     if (g.id === 'food' && g.type === 'check') { out.type = 'food'; out.food = FOOD_DEFAULT; }
-    ['floor', 'stretch', 'penalty', 'rest'].forEach((k) => { if (out[k] === undefined && d[k] !== undefined) out[k] = d[k]; });
+    ['floor', 'floorPct', 'stretch', 'penalty', 'rest'].forEach((k) => { if (out[k] === undefined && d[k] !== undefined) out[k] = d[k]; });
     return out;
   });
 }
@@ -85,7 +85,7 @@ function nameOf(uid) {
 function goalsFor(uid) {
   const p = Store.item(`profile:${uid}`);
   if (!p || !Array.isArray(p.data.goals)) return DEFAULT_GOALS; // a profile may hold only a character
-  return p.data.v >= 2 ? p.data.goals : upgradeGoals(p.data.goals);
+  return p.data.v >= 3 ? p.data.goals : upgradeGoals(p.data.goals); // v3 added floorPct
 }
 const entryId = (uid, day) => `entry:${uid}:${day}`;
 const entryFor = (uid, day) => Store.item(entryId(uid, day));
@@ -106,8 +106,16 @@ function isMet(g, v) {
 }
 const isRest = (g, v) => g.type === 'check' && g.rest > 0 && v === 'rest';
 const isExceed = (g, v) => g.type === 'number' && has(g.stretch) && numMet(g.dir, g.stretch, v);
-const belowFloor = (g, v) => g.type === 'number' && has(g.floor) && has(v)
-  && (g.dir === 'max' ? Number(v) >= Number(g.floor) : Number(v) <= Number(g.floor));
+// A penalty floor is either a number ("−1 at 5 hours or less") or a percent of the goal ("−1 under 75%").
+function belowFloor(g, v) {
+  if (g.type !== 'number' || !has(v)) return false;
+  if (has(g.floor)) return g.dir === 'max' ? Number(v) >= Number(g.floor) : Number(v) <= Number(g.floor);
+  if (has(g.floorPct) && has(g.target)) {
+    const pct = Number(g.floorPct) / 100;
+    return g.dir === 'max' ? Number(v) > Number(g.target) * (2 - pct) : Number(v) < Number(g.target) * pct;
+  }
+  return false;
+}
 
 // Did this main goal go unmet on that day? (Only days with something logged count.)
 function missedOn(uid, day, goalId) {
@@ -372,6 +380,12 @@ function infoLines(g) {
   if (g.type === 'number') {
     if (has(g.stretch)) lines.push(`<span class="k-exceed">▲</span> Exceed point at ${g.dir === 'max' ? `${fmt(g.stretch)} ${u} or less` : `${fmt(g.stretch)}+ ${u}`}`);
     if (has(g.floor) && !g.minor) lines.push(`−1 at ${g.dir === 'max' ? `${fmt(g.floor)}+ ${u}` : `${fmt(g.floor)} ${u} or less`}`);
+    else if (has(g.floorPct) && !g.minor) {
+      const pct = Number(g.floorPct);
+      lines.push(g.dir === 'max'
+        ? `−1 over ${fmt(200 - pct)}% of the goal (more than ${fmt(g.target * (2 - pct / 100))} ${u})`
+        : `−1 under ${fmt(pct)}% of the goal (less than ${fmt(g.target * pct / 100)} ${u})`);
+    }
   }
   if (g.type === 'food') {
     const subs = foodSubs(g);
@@ -617,7 +631,7 @@ function renderMenu() {
         <li><strong>Points:</strong> 1 for each goal or extra you meet.</li>
         <li><strong><span class="k-perfect">★</span> Perfect day:</strong> every main goal met. A gym rest day counts as met but earns no point.</li>
         <li><strong><span class="k-exceed">▲</span> Exceed:</strong> 1 for each stretch target you reach.</li>
-        <li><strong>Penalties (−1):</strong> landing on or past a floor, skipping a goal marked “−1 if skipped”, or missing one marked “2+ days in a row” for a second day running. They settle when the day ends, and days with nothing logged never cost anything.</li>
+        <li><strong>Penalties (−1):</strong> landing on or past a floor (or under a set % of the goal), skipping a goal marked “−1 if skipped”, or missing one marked “2+ days in a row” for a second day running. They settle when the day ends, and days with nothing logged never cost anything.</li>
         <li><strong>Rewards</strong> can cost any mix of the three. For shared rewards, each of you pays the full cost from your own points.</li>
       </ul></details>`;
 }
@@ -774,7 +788,15 @@ function goalEditorRow(g) {
       </div>
       <div class="ge-grid">
         <label class="ge-field"><span><span class="k-exceed">▲</span> Exceed at</span><input name="stretch" type="number" inputmode="decimal" step="any" min="0" value="${g.stretch ?? ''}" placeholder="none"></label>
-        <label class="ge-field ge-pen"><span>−1 at or past</span><input name="floor" type="number" inputmode="decimal" step="any" min="0" value="${g.floor ?? ''}" placeholder="none"></label>
+        <div class="ge-field ge-pen ge-wide"><span>−1 penalty</span>
+          <div class="ge-floor">
+            <input name="floor" type="number" inputmode="decimal" step="any" min="0" aria-label="Penalty threshold" placeholder="none"
+              value="${has(g.floor) ? g.floor : has(g.floorPct) ? g.floorPct : ''}">
+            <select name="floorMode" aria-label="Penalty threshold type">
+              <option value="abs" ${!has(g.floor) && has(g.floorPct) ? '' : 'selected'}>at or past this number</option>
+              <option value="pct" ${!has(g.floor) && has(g.floorPct) ? 'selected' : ''}>% of the goal (under it)</option>
+            </select>
+          </div></div>
         <label class="ge-field"><span>Quick add</span><input name="quick" type="number" inputmode="decimal" step="any" min="0" value="${g.quick || ''}" placeholder="none"></label>
       </div>
     </div>
@@ -824,7 +846,11 @@ function saveGoals() {
       g.dir = f('dir').value;
       g.quick = Number(f('quick').value) || 0;
       g.stretch = num(f('stretch'));
-      g.floor = g.minor ? null : num(f('floor'));
+      const fl = g.minor ? null : num(f('floor'));
+      const pctMode = f('floorMode').value === 'pct';
+      if (pctMode && fl !== null && !(fl > 0 && fl <= 100)) { f('floor').focus(); toast(`The penalty for ${name} should be 1–100%`); return false; }
+      g.floor = pctMode ? null : fl;
+      g.floorPct = pctMode ? fl : null;
     } else if (g.type === 'check') {
       g.penalty = g.minor ? 'none' : f('penalty').value;
       g.rest = g.minor ? 0 : Math.max(0, Math.min(7, Math.round(Number(f('rest').value) || 0)));
@@ -842,7 +868,7 @@ function saveGoals() {
   }
   const me = Store.me;
   const prev = Store.item(`profile:${me}`)?.data || {};
-  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 2, goals } }); // keeps the character
+  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 3, goals } }); // keeps the character
   const e = entryFor(me, today());
   if (e) Store.put({ ...e, data: { ...e.data, goals } });
   toast('Goals saved');

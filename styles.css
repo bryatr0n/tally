@@ -349,7 +349,11 @@ fieldset.seg small { color: var(--muted); width: 100%; }
 .ge-num select { width: auto; }
 .ge-num input { min-width: 0; }
 .ge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
-.ge-field { font-size: 0.8rem; }
+.ge-field { font-size: 0.8rem; display: grid; gap: 4px; color: var(--text-2); }
+.ge-wide { grid-column: 1 / -1; }
+.ge-floor { display: flex; gap: 6px; }
+.ge-floor input { width: 90px; flex: none; }
+.ge-floor select { flex: 1; min-width: 0; }
 .ge-field input, .ge-field select { min-width: 0; }
 .ge-sub { display: grid; grid-template-columns: 1fr auto 90px 36px; gap: 6px; align-items: center; font-size: 0.9rem; }
 .ge-sub select { width: auto; }
