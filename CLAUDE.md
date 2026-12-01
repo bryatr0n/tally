@@ -24,12 +24,28 @@ Built the same way as Shelf (`../Reading Tracker`): vanilla HTML/CSS/JS, no buil
 
 Everything is a row in `tally_items` `{ id, kind, owner, data, deleted, updated_at, modified_at }`. `owner` null = shared.
 
-- `profile:<uid>`: `{ goals: [{ id, icon, name, type: 'check'|'number', target, unit, dir: 'min'|'max', quick }] }`. If it's missing, `DEFAULT_GOALS` applies.
-- `entry:<uid>:<YYYY-MM-DD>`: `{ date, values: { goalId: true|number }, goals: <snapshot>, note }`. Today's entry follows the current goals; past entries keep their snapshot.
-- `reward:<id>`: `{ title, type: 'reward'|'milestone', points }`. Its owner is the creator, or null for shared.
-- `claim:<id>`: `{ rewardId, title, cost, shared, at }`, owned by the claimer. A shared claim costs each person `cost/2`.
+- `profile:<uid>`: `{ v: 2, goals: [...] }`. If it's missing, `DEFAULT_GOALS` applies. Profiles without `v: 2` are upgraded on read by `upgradeGoals()`, which fills in the new fields.
+  - Every goal: `{ id, icon, name, type: 'check'|'number'|'food', minor }`. `minor` marks an "extra": it earns points, never costs any, and isn't part of a perfect day.
+  - `number`: `target, unit, dir: 'min'|'max', quick, stretch (▲ at), floor (−1 at or past)`
+  - `check`: `penalty: 'none'|'skip'|'streak', rest` (rest days per Mon–Sun week)
+  - `food`: `food: { subs: [{ id, name, unit, dir, target }], groups: [names] }, penalty`. It is met when every sub with a target is met; groups are optional.
+- `entry:<uid>:<YYYY-MM-DD>`: `{ date, values, goals: <snapshot>, note }`.
+  - Values: `true` / `'rest'` for check goals, a number, or `{ subId: number, groups: { name: true } }` for food (`true` = legacy done).
+  - Today's entry follows the current goals; past entries keep their snapshot.
+- `reward:<id>`: `{ title, type: 'reward'|'milestone', cost: { pts, perfect, exceed } }`. The owner is the creator, or null for shared. Legacy rewards have `points` instead of `cost`; see `costOf()`.
+- `claim:<id>`: `{ rewardId, title, costs, shared, at }`, owned by the claimer. A shared claim charges **each** person the full `costs`. Legacy claims have a number `cost`; a legacy shared one charged each person `cost/2`.
 
-Points: 1 per goal met, plus 1 bonus if all are met. Balance = earned − claims. Milestones use lifetime earned points and never spend them.
+Points (`dayPoints()`), in three kinds:
+- **pts:** +1 per goal or extra met.
+- **★ perfect:** 1 per perfect day. Every main goal must be met or rested; a rest day earns no pts.
+- **▲ exceed:** 1 per stretch target reached.
+- **Penalties (−1 pts, main goals only):**
+  - A number at or past its `floor`.
+  - A `skip` goal not done (and not rested).
+  - A `streak` goal missed when it was also missed on the previous logged day.
+
+Penalties only count once the day is over; today shows them as `pending`. Days with no entry score nothing.
+Balance = earned − claims, for each kind. Milestones compare lifetime earned totals (both people combined for shared ones) and never spend anything.
 RLS: members read everything. They write only rows they own or shared rows. `is_tally_member()` checks `tally_members`.
 
 ## Testing — never against real data

@@ -90,7 +90,8 @@
   <dialog id="goalsDialog" class="sheet">
     <form id="goalsForm" method="dialog">
       <div class="sheet-head"><h2>My goals</h2><button class="icon-btn" type="button" data-close aria-label="Close">✕</button></div>
-      <p class="hint left">Changes apply from today on. Past days keep the goals they were logged with.</p>
+      <p class="hint left">Changes apply from today on. Past days keep the goals they were logged with.
+        Extras earn points but never cost any or affect a perfect day.</p>
       <div id="goalRows"></div>
       <button class="btn wide" type="button" id="addGoal">+ Add goal</button>
       <div class="sheet-foot">
@@ -115,7 +116,12 @@
         <label><input type="radio" name="who" value="me" checked> Just me</label>
         <label><input type="radio" name="who" value="shared"> Both of us</label>
       </fieldset>
-      <label><span id="pointsLabel">Points</span><input name="points" type="number" inputmode="numeric" min="1" max="100000" required></label>
+      <fieldset class="costs">
+        <legend id="costLegend">Cost</legend>
+        <label>Points<input name="c_pts" type="number" inputmode="numeric" min="0" max="100000" placeholder="0"></label>
+        <label><span><span class="k-perfect">★</span> Perfect</span><input name="c_perfect" type="number" inputmode="numeric" min="0" max="10000" placeholder="0"></label>
+        <label><span><span class="k-exceed">▲</span> Exceed</span><input name="c_exceed" type="number" inputmode="numeric" min="0" max="10000" placeholder="0"></label>
+      </fieldset>
       <p id="rewardHint" class="hint left"></p>
       <div class="sheet-foot">
         <button class="btn danger" type="button" id="deleteReward" hidden>Delete</button>

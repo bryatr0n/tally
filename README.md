@@ -5,8 +5,12 @@ Plain HTML/CSS/JS, no build step. Data syncs through the same Supabase project a
 
 ## How points work
 
-- 1 point for each goal you meet that day, plus 1 bonus point when you meet every goal (7 a day with 6 goals).
-- **Rewards** cost points. Personal rewards come out of your own points. Shared rewards cost each of you half.
+- **Points:** 1 for each goal (or extra) you meet that day.
+- **★ Perfect day:** 1 when every main goal is met. A gym rest day keeps a perfect day alive but earns no point.
+- **▲ Exceed:** 1 for each stretch target you reach (e.g. 8+ hours of sleep, 10k+ steps).
+- **Penalties:** −1 for landing on or past a floor (e.g. 5 hours of sleep or less), skipping the gym without a rest day, or missing Bible/Food two or more days in a row. They settle when the day ends; days with nothing logged never cost anything.
+- **Extras** (reading, stretching…) earn points but never cost any and don't affect a perfect day.
+- **Rewards** cost any mix of points, ★ and ▲. For shared rewards, each of you pays the full cost from your own points, so one can't carry the other.
 - **Milestones** are totals to reach (for example 500 points together). Reaching one doesn't spend anything.
 - You can both see each other's days, points and rewards. Each of you can only edit your own logs and personal rewards; shared rewards are editable by both.
 - Goals are per person and editable in ⋯ → My goals. Past days keep the goals they were logged with.
