@@ -3,6 +3,17 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-01',
+    title: 'Food is about food groups now',
+    changes: [
+      'Food is Complete when you check 4 of the 5 food groups (Fruit, Vegetables, Whole grains, Protein, Dairy). Tap the Food row to check them off.',
+      'Macros are now optional. Log them only if you want to: hitting every macro target earns a ▲ exceed point, and skipping them never costs anything.',
+      'You can change the number of groups needed, the groups themselves, or your macro targets in ⋯ → My goals → Food.',
+      'Past days keep the rule they were logged with.',
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-01',
     title: 'Gentler food penalty',

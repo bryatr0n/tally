@@ -29,6 +29,7 @@ const FOOD_DEFAULT = {
     { id: 'fiber', name: 'Fiber', unit: 'g', dir: 'min', target: 25 },
   ],
   groups: ['Fruit', 'Vegetables', 'Whole grains', 'Protein', 'Dairy'],
+  groupsNeeded: 4, // Food is complete with this many groups; macros are optional and earn ▲ when all are hit
 };
 
 const DEFAULT_GOALS = [
@@ -49,6 +50,9 @@ function upgradeGoals(goals) {
     if (g.id === 'food' && g.type === 'check') { out.type = 'food'; out.food = FOOD_DEFAULT; }
     ['floor', 'floorPct', 'stretch', 'penalty', 'rest'].forEach((k) => { if (out[k] === undefined && d[k] !== undefined) out[k] = d[k]; });
     if (out.type === 'food' && out.penalty === 'streak') out.penalty = 'unlogged'; // v4: Food only penalizes logging nothing
+    if (out.type === 'food' && out.food && out.food.groupsNeeded === undefined && out.food.groups?.length) {
+      out.food = { ...out.food, groupsNeeded: Math.min(4, out.food.groups.length) }; // v5: groups make Food complete
+    }
     return out;
   });
 }
@@ -86,7 +90,7 @@ function nameOf(uid) {
 function goalsFor(uid) {
   const p = Store.item(`profile:${uid}`);
   if (!p || !Array.isArray(p.data.goals)) return DEFAULT_GOALS; // a profile may hold only a character
-  return p.data.v >= 4 ? p.data.goals : upgradeGoals(p.data.goals); // v3 added floorPct, v4 Food's 'unlogged' penalty
+  return p.data.v >= 5 ? p.data.goals : upgradeGoals(p.data.goals); // v3 floorPct, v4 Food 'unlogged', v5 Food groups
 }
 const entryId = (uid, day) => `entry:${uid}:${day}`;
 const entryFor = (uid, day) => Store.item(entryId(uid, day));
@@ -96,17 +100,27 @@ const goalsOnDay = (uid, day) => (day >= today() ? goalsFor(uid) : entryFor(uid,
 const numMet = (dir, target, v) => has(v) && has(target) && (dir === 'max' ? Number(v) <= Number(target) : Number(v) >= Number(target));
 const foodSubs = (g) => (g.food?.subs || []).filter((s) => has(s.target));
 
+// Food: complete with `groupsNeeded` food groups checked. Macros are optional; hitting every macro target set earns ▲.
+// (Days logged before groups counted have no groupsNeeded in their saved goals, so they keep the old macro rule.)
+const groupsRule = (g) => has(g.food?.groupsNeeded) && (g.food?.groups || []).length > 0;
+const groupsNeeded = (g) => Math.min(Number(g.food.groupsNeeded), g.food.groups.length);
+const groupsChecked = (g, v) => (v && typeof v === 'object' ? (g.food?.groups || []).filter((n) => v.groups?.[n]).length : 0);
+const macrosMet = (g, v) => {
+  const subs = foodSubs(g);
+  return Boolean(subs.length > 0 && v && typeof v === 'object' && subs.every((s) => numMet(s.dir, s.target, v[s.id])));
+};
+
 function isMet(g, v) {
   if (g.type === 'check') return v === true;
   if (g.type === 'food') {
     if (v === true) return true; // logged before the breakdown existed
-    const subs = foodSubs(g);
-    return Boolean(subs.length > 0 && v && typeof v === 'object' && subs.every((s) => numMet(s.dir, s.target, v[s.id])));
+    return groupsRule(g) ? groupsChecked(g, v) >= groupsNeeded(g) : macrosMet(g, v);
   }
   return numMet(g.dir, g.target, v);
 }
 const isRest = (g, v) => g.type === 'check' && g.rest > 0 && v === 'rest';
-const isExceed = (g, v) => g.type === 'number' && has(g.stretch) && numMet(g.dir, g.stretch, v);
+const isExceed = (g, v) => (g.type === 'number' && has(g.stretch) && numMet(g.dir, g.stretch, v))
+  || (g.type === 'food' && groupsRule(g) && macrosMet(g, v));
 // A penalty floor is either a number ("−1 at 5 hours or less") or a percent of the goal ("−1 under 75%").
 function belowFloor(g, v) {
   if (g.type !== 'number' || !has(v)) return false;
@@ -406,8 +420,13 @@ function infoLines(g) {
   }
   if (g.type === 'food') {
     const subs = foodSubs(g);
-    if (subs.length) lines.push(`Complete when every target is met: ${subs.map((x) => `${esc(x.name)} ${x.dir === 'max' ? '≤' : '≥'} ${fmt(x.target)} ${esc(x.unit)}`).join(', ')}`);
-    if (g.food?.groups?.length) lines.push('Food groups are optional and don’t affect points.');
+    const list = subs.map((x) => `${esc(x.name)} ${x.dir === 'max' ? '≤' : '≥'} ${fmt(x.target)} ${esc(x.unit)}`).join(', ');
+    if (groupsRule(g)) {
+      lines.push(`Complete when ${groupsNeeded(g)} of ${g.food.groups.length} food groups are checked.`);
+      if (subs.length) lines.push(`Macros are optional. <span class="k-exceed">▲</span> Exceed point for hitting all of them: ${list}.`);
+    } else if (subs.length) {
+      lines.push(`Complete when every target is met: ${list}`);
+    }
   }
   if (g.type === 'check' && g.rest > 0 && !g.minor) {
     lines.push(`${g.rest} rest day${g.rest === 1 ? '' : 's'} a week. A rest day keeps your perfect day but doesn’t earn the point.`);
@@ -452,24 +471,30 @@ function goalRow(g, v, edit, s, uid, day) {
   } else if (g.type === 'food') {
     const subs = foodSubs(g);
     const val = v && typeof v === 'object' ? v : {};
-    const hit = subs.filter((x) => numMet(x.dir, x.target, val[x.id])).length;
+    const byGroups = groupsRule(g);
+    const count = byGroups ? `${groupsChecked(g, v)}/${groupsNeeded(g)}` : `${subs.filter((x) => numMet(x.dir, x.target, val[x.id])).length}/${subs.length}`;
     const open = Boolean(state.open[g.id]);
     control = `<button class="expand" data-goal="${id}" data-expand aria-expanded="${open}">
-      ${v === true ? 'Done' : `${hit}/${subs.length}`}<span aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
+      ${v === true ? 'Done' : count}<span aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
     if (open) {
       const groups = g.food?.groups || [];
-      extra = `<div class="food">
-        ${subs.map((x) => `<label class="food-sub ${numMet(x.dir, x.target, val[x.id]) ? 'ok' : ''}">
+      const groupChips = groups.length ? `<div class="groups" role="group" aria-label="Food groups">${groups.map((name) => {
+        const on = Boolean(val.groups?.[name]);
+        return edit ? `<button class="chip-btn" data-goal="${id}" data-key="group:${esc(name)}" aria-pressed="${on}">${esc(name)}</button>`
+          : `<span class="chip-btn ro" aria-pressed="${on}">${esc(name)}</span>`;
+      }).join('')}</div>` : '';
+      const macroRows = subs.map((x) => `<label class="food-sub ${numMet(x.dir, x.target, val[x.id]) ? 'ok' : ''}">
           <span>${esc(x.name)} <small>${x.dir === 'max' ? '≤' : '≥'} ${fmt(x.target)} ${esc(x.unit)}</small></span>
           ${edit ? `<input type="number" inputmode="decimal" step="any" min="0" data-goal="${id}" data-key="${esc(x.id)}" value="${val[x.id] ?? ''}" placeholder="0">`
             : `<strong>${has(val[x.id]) ? fmt(val[x.id]) : '—'}</strong>`}
-        </label>`).join('')}
-        ${groups.length ? `<div class="groups" role="group" aria-label="Food groups">${groups.map((name) => {
-          const on = Boolean(val.groups?.[name]);
-          return edit ? `<button class="chip-btn" data-goal="${id}" data-key="group:${esc(name)}" aria-pressed="${on}">${esc(name)}</button>`
-            : `<span class="chip-btn ro" aria-pressed="${on}">${esc(name)}</span>`;
-        }).join('')}</div>` : ''}
-      </div>`;
+        </label>`).join('');
+      extra = byGroups
+        ? `<div class="food">
+            <div class="food-h">Food groups <small>${groupsChecked(g, v)} of ${groupsNeeded(g)} needed</small></div>
+            ${groupChips}
+            ${subs.length ? `<div class="food-h">Macros <small>optional · hit them all for <span class="k-exceed">▲</span></small></div>${macroRows}` : ''}
+          </div>`
+        : `<div class="food">${macroRows}${groupChips}</div>`;
     }
   } else if (edit) {
     control = `<div class="num">
@@ -829,7 +854,11 @@ function goalEditorRow(g) {
     </div>
 
     <div class="ge-block" data-for="food">
-      <p class="hint left">Met when every target you fill in is met. Leave one blank to stop tracking it.</p>
+      <label class="ge-field ge-need">Complete when this many food groups are checked
+        <input name="groupsNeeded" type="number" inputmode="numeric" min="1" max="12" step="1" value="${food.groupsNeeded ?? 4}"></label>
+      <label class="ge-field">Food groups <small>(comma separated)</small>
+        <input name="groups" value="${esc((food.groups || []).join(', '))}"></label>
+      <p class="hint left">Macros are optional. Hitting every target you fill in earns a <span class="k-exceed">▲</span> exceed point; leave one blank to stop tracking it.</p>
       ${food.subs.map((x) => `<div class="ge-sub" data-sub="${esc(x.id)}">
         <span>${esc(x.name)}</span>
         <select name="sdir" aria-label="${esc(x.name)}: at least or at most">
@@ -839,8 +868,6 @@ function goalEditorRow(g) {
         <input name="starget" type="number" inputmode="decimal" step="any" min="0" value="${x.target ?? ''}" placeholder="—" aria-label="${esc(x.name)} target">
         <small>${esc(x.unit)}</small>
       </div>`).join('')}
-      <label class="ge-field">Food groups to check off <small>(optional, comma separated)</small>
-        <input name="groups" value="${esc((food.groups || []).join(', '))}"></label>
       <div class="ge-grid">${penaltySelect(g, true)}</div>
     </div>
   </div>`;
@@ -879,16 +906,18 @@ function saveGoals() {
         const base = FOOD_DEFAULT.subs.find((x) => x.id === s.dataset.sub) || {};
         return { ...base, dir: $('[name=sdir]', s).value, target: num($('[name=starget]', s)) };
       });
-      if (!subs.some((x) => has(x.target))) { toast(`Give ${name} at least one target`); return false; }
       const groups = f('groups').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12);
-      g.food = { subs, groups };
+      const need = Math.round(Number(f('groupsNeeded').value));
+      if (!groups.length) { f('groups').focus(); toast(`Give ${name} at least one food group`); return false; }
+      if (!(need >= 1 && need <= groups.length)) { f('groupsNeeded').focus(); toast(`${name}: groups needed should be 1–${groups.length}`); return false; }
+      g.food = { subs, groups, groupsNeeded: need };
       g.penalty = g.minor ? 'none' : f('penalty').value;
     }
     goals.push(g);
   }
   const me = Store.me;
   const prev = Store.item(`profile:${me}`)?.data || {};
-  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 4, goals } }); // keeps the character
+  Store.put({ id: `profile:${me}`, kind: 'profile', owner: me, data: { ...prev, v: 5, goals } }); // keeps the character
   const e = entryFor(me, today());
   if (e) Store.put({ ...e, data: { ...e.data, goals } });
   toast('Goals saved');

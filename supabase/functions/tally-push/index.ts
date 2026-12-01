@@ -143,8 +143,14 @@ function doneOrRested(g: any, v: any): boolean {
   if (g.type === 'check') return v === true || (g.rest > 0 && v === 'rest');
   if (g.type === 'food') {
     if (v === true) return true;
+    const groups: string[] = g.food?.groups || [];
+    if (has(g.food?.groupsNeeded) && groups.length) {
+      // Complete with enough food groups checked; macros are optional.
+      const checked = v && typeof v === 'object' ? groups.filter((n) => v.groups?.[n]).length : 0;
+      return checked >= Math.min(Number(g.food.groupsNeeded), groups.length);
+    }
     const subs = (g.food?.subs || []).filter((s: any) => has(s.target));
-    return subs.length > 0 && v && typeof v === 'object' && subs.every((s: any) => numMet(s.dir, s.target, v[s.id]));
+    return Boolean(subs.length > 0 && v && typeof v === 'object' && subs.every((s: any) => numMet(s.dir, s.target, v[s.id])));
   }
   return numMet(g.dir, g.target, v);
 }
