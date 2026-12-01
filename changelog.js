@@ -3,6 +3,15 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.2.1',
+    date: '2026-12-01',
+    title: 'Food breakdown fix',
+    changes: [
+      'Food now always shows the breakdown, even if you’d already logged something today before the points update.',
+      'Tap anywhere on the Food row to open or close calories, protein, sugar, fiber and the food-group checkboxes.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-01',
     title: 'Update log',

@@ -89,7 +89,8 @@ function goalsFor(uid) {
 }
 const entryId = (uid, day) => `entry:${uid}:${day}`;
 const entryFor = (uid, day) => Store.item(entryId(uid, day));
-const goalsOnDay = (uid, day) => entryFor(uid, day)?.data.goals || goalsFor(uid);
+// Today always follows the current goals; past days keep the goals they were logged with.
+const goalsOnDay = (uid, day) => (day >= today() ? goalsFor(uid) : entryFor(uid, day)?.data.goals || goalsFor(uid));
 
 const numMet = (dir, target, v) => has(v) && has(target) && (dir === 'max' ? Number(v) <= Number(target) : Number(v) >= Number(target));
 const foodSubs = (g) => (g.food?.subs || []).filter((s) => has(s.target));
@@ -141,7 +142,7 @@ const restUsedInWeek = (uid, day, goalId) => {
 /* ---------- Points ---------- */
 function dayPoints(uid, day) {
   const e = entryFor(uid, day);
-  const goals = e ? e.data.goals : goalsFor(uid);
+  const goals = goalsOnDay(uid, day);
   const main = goals.filter((g) => !g.minor);
   const minor = goals.filter((g) => g.minor);
   const res = { ...zero(), mainMet: 0, mainTotal: main.length, minorMet: 0, rests: 0, penalties: 0, pending: 0, isPerfect: false, logged: Boolean(e), goal: {} };
@@ -355,7 +356,7 @@ function ruleText(g) {
     if (!g.minor && g.penalty === 'streak') bits.push('−1 if missed 2+ days in a row');
   } else if (g.type === 'food') {
     const subs = foodSubs(g);
-    bits.push(subs.length ? `${subs.length} target${subs.length === 1 ? '' : 's'}` : 'No targets set');
+    bits.push(subs.length ? 'Tap to log macros & food groups' : 'No targets set');
     if (!g.minor && g.penalty === 'streak') bits.push('−1 if missed 2+ days in a row');
     if (!g.minor && g.penalty === 'skip') bits.push('−1 if missed');
   } else {
@@ -426,8 +427,8 @@ function goalRow(g, v, edit, s, uid, day) {
   } else {
     control = `<span class="num-ro">${has(v) ? fmt(v) : '—'}</span>`;
   }
-  return `<li class="goal ${met ? 'met' : ''} ${s.rest ? 'rested' : ''} ${g.minor ? 'minor' : ''}">
-    <div class="g-row">
+  return `<li class="goal ${met ? 'met' : ''} ${s.rest ? 'rested' : ''} ${g.minor ? 'minor' : ''} ${g.type === 'food' ? 'expandable' : ''}">
+    <div class="g-row" ${g.type === 'food' ? `data-expand-row="${id}"` : ''}>
       <span class="g-icon" aria-hidden="true">${esc(g.icon || '•')}</span>
       <div class="g-main"><div class="g-name">${esc(g.name)}</div><div class="g-target">${ruleText(g)}</div>${statusTags(g, s)}</div>
       ${control}
@@ -820,6 +821,13 @@ function toast(msg) {
 
 /* ---------- Events ---------- */
 document.addEventListener('click', (e) => {
+  // Tapping anywhere on the Food row (not just its button) opens or closes the breakdown.
+  const row = e.target.closest('[data-expand-row]');
+  if (row && !e.target.closest('button, input')) {
+    state.open[row.dataset.expandRow] = !state.open[row.dataset.expandRow];
+    render();
+    return;
+  }
   const t = e.target.closest('button');
   if (!t) return;
   if (t.matches('[data-close]')) { t.closest('dialog').close(); return; }
