@@ -54,6 +54,9 @@ Everything is a row in `tally_items` `{ id, kind, owner, data, deleted, updated_
   - Values: `true` / `'rest'` for check goals, a number, or `{ subId: number, groups: { name: true } }` for food (`true` = legacy done).
   - Today's entry follows the current goals; past entries keep their snapshot.
 - `reward:<id>`: `{ title, type: 'reward'|'milestone', cost: { pts, perfect, exceed } }`. The owner is the creator, or null for shared. Legacy rewards have `points` instead of `cost`; see `costOf()`.
+- `void:<YYYY-MM-DD>:<uid>`: one person's vote to void that day, owned by the voter. When every member has a vote (not deleted), the day is void for everyone.
+  - `dayPoints()` returns zeros with `voided: true`, and `missedOn` / `unloggedOn` treat it as blank.
+  - Voting only works on the current day (`setVoidVote`). The push function skips reminders on voided days and has a `void` action that tells the other person.
 - `claim:<id>`: `{ rewardId, title, costs, shared, at }`, owned by the claimer. A shared claim charges **each** person the full `costs`. Legacy claims have a number `cost`; a legacy shared one charged each person `cost/2`.
 
 Points (`dayPoints()`), in three kinds:

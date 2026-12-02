@@ -3,6 +3,18 @@
 // (major.minor.patch: minor for new features, patch for fixes).
 window.TALLY_CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-02',
+    title: 'Void a day',
+    changes: [
+      'New “Void today?” card under your goals, for sick days, travel or holidays. Each of you checks your own box.',
+      'When you’ve both checked it, today is voided for both of you: no points gained and none lost, and it won’t count toward a “missed 2 days in a row” penalty tomorrow.',
+      'A voided day turns gray with a big VOID stamp, and shows as ⊘ in the week strip, the race and History.',
+      'It only works on the current day. Either of you can uncheck to undo it until midnight; after that it’s locked.',
+      'Checking the box sends the other person a notification, and the 8 pm reminder skips voided days.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-01',
     title: 'Food is about food groups now',

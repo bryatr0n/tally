@@ -5,6 +5,7 @@
 //        hasn't logged today or hasn't met all their main goals yet. At most once a day.
 //   POST { action: "bump" }    (from the app, signed in) Notify the other person. Once an hour.
 //   POST { action: "test" }    (from the app, signed in) Notify your own devices.
+//   POST { action: "void", day } (from the app) Tell the other person you asked to void today, once a day.
 //
 // Secrets (Edge Functions -> Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
@@ -175,8 +176,20 @@ function localParts(now: Date, tz: string) {
   return { day: `${p('year')}-${p('month')}-${p('day')}`, hour: Number(p('hour')) };
 }
 
+/* ---------- Void days (both people voted: the day doesn't count) ---------- */
+async function voteExists(uid: string, day: string): Promise<boolean> {
+  const rows = await db('GET', `tally_items?select=id&deleted=is.false&id=eq.${encodeURIComponent(`void:${day}:${uid}`)}`);
+  return rows.length > 0;
+}
+async function isVoided(day: string, members: { user_id: string }[]): Promise<boolean> {
+  if (members.length < 2) return false;
+  for (const m of members) if (!(await voteExists(m.user_id, day))) return false;
+  return true;
+}
+
 /* ---------- Actions ---------- */
 export async function remindAll(now = new Date()) {
+  const members: { user_id: string }[] = await db('GET', 'tally_members?select=user_id');
   const subs: PushSub[] = await db('GET', 'tally_push_subs?select=user_id,tz,remind_hour&order=updated_at.desc');
   const seen = new Set<string>();
   const results: Json[] = [];
@@ -189,6 +202,7 @@ export async function remindAll(now = new Date()) {
     if (hour !== s.remind_hour) continue;
     const done = await db('GET', `tally_push_log?select=id&kind=eq.remind&to_user=eq.${uid}&day=eq.${day}&limit=1`);
     if (done.length) continue;
+    if (await isVoided(day, members)) { results.push({ uid, skipped: 'day voided' }); continue; }
     const st = await dayStatus(uid, day);
     if (st.logged && st.total > 0 && st.met >= st.total) { results.push({ uid, skipped: 'all goals met' }); continue; }
     const body = !st.logged
@@ -246,6 +260,23 @@ export async function handle(req: Request): Promise<Response> {
       if (!sent) return reply(409, { error: `${other.name} hasn’t turned on notifications yet.` });
       await db('POST', 'tally_push_log', [{ kind: 'bump', from_user: me.user_id, to_user: other.user_id }], 'return=minimal');
       return reply(200, { sent, to: other.name });
+    }
+
+    if (action === 'void') {
+      // Sent by the app right after someone checks "Void today". Tell the other person once per day.
+      const day = String(body.day || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return reply(400, { error: 'Bad day' });
+      const other = members.find((m) => m.user_id !== me.user_id);
+      if (!other || !(await voteExists(me.user_id, day))) return reply(200, { sent: 0 });
+      const already = await db('GET', `tally_push_log?select=id&kind=eq.void&from_user=eq.${me.user_id}&to_user=eq.${other.user_id}&day=eq.${day}&limit=1`);
+      if (already.length) return reply(200, { sent: 0, note: 'already told' });
+      const both = await voteExists(other.user_id, day);
+      const msg = both
+        ? { title: '🚫 Today is voided', body: `${me.name} agreed too. Today won’t earn or cost any points.`, tag: 'void', url: './' }
+        : { title: `🚫 ${me.name} wants to void today`, body: 'Open Tally and check “Void today” if you agree.', tag: 'void', url: './' };
+      const sent = await sendToUser(other.user_id, msg, 6 * 3600);
+      await db('POST', 'tally_push_log', [{ kind: 'void', from_user: me.user_id, to_user: other.user_id, day }], 'return=minimal');
+      return reply(200, { sent });
     }
 
     return reply(400, { error: 'Unknown action' });

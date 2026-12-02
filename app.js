@@ -132,8 +132,26 @@ function belowFloor(g, v) {
   return false;
 }
 
+/* ---------- Void days ----------
+ * Each person's vote is their own item, void:<date>:<uid> (so two phones never overwrite each other).
+ * When every member has voted, the day is void for everyone: no points gained, none lost,
+ * and it doesn't count toward a "missed 2 days in a row" penalty the next day. */
+const voidId = (day, uid) => `void:${day}:${uid}`;
+const votedVoid = (uid, day) => Boolean(Store.item(voidId(day, uid)));
+function isVoided(day) {
+  const ps = people();
+  return ps.length >= 2 && ps.every((u) => votedVoid(u, day));
+}
+function setVoidVote(day, on) {
+  if (day !== today()) return; // only the current day can be voided
+  const id = voidId(day, Store.me);
+  if (on) Store.put({ id, kind: 'void', owner: Store.me, data: { date: day, at: new Date().toISOString() } });
+  else Store.remove(id);
+}
+
 // Did this main goal go unmet on that day? (Only days with something logged count.)
 function missedOn(uid, day, goalId) {
+  if (isVoided(day)) return false;
   const e = entryFor(uid, day);
   if (!e) return false;
   const g = e.data.goals.find((x) => x.id === goalId);
@@ -150,6 +168,7 @@ function foodLogged(v) {
 }
 // Was this goal left completely blank on that day? (Only days with something logged count.)
 function unloggedOn(uid, day, goalId) {
+  if (isVoided(day)) return false;
   const e = entryFor(uid, day);
   if (!e) return false;
   const g = e.data.goals.find((x) => x.id === goalId);
@@ -184,8 +203,8 @@ function dayPoints(uid, day) {
   const goals = goalsOnDay(uid, day);
   const main = goals.filter((g) => !g.minor);
   const minor = goals.filter((g) => g.minor);
-  const res = { ...zero(), mainMet: 0, mainTotal: main.length, minorMet: 0, rests: 0, penalties: 0, pending: 0, isPerfect: false, logged: Boolean(e), goal: {} };
-  if (!e) return res;
+  const res = { ...zero(), mainMet: 0, mainTotal: main.length, minorMet: 0, rests: 0, penalties: 0, pending: 0, isPerfect: false, logged: Boolean(e), voided: false, goal: {} };
+  if (!e) return { ...res, voided: isVoided(day) };
   const settled = day < today(); // penalties only count once the day is over
   for (const g of goals) {
     const v = e.data.values?.[g.id];
@@ -201,6 +220,11 @@ function dayPoints(uid, day) {
   }
   res.isPerfect = main.length > 0 && res.mainMet + res.rests === main.length;
   res.perfect = res.isPerfect ? 1 : 0;
+  if (isVoided(day)) {
+    // Keep what was logged (to show it, grayed out) but nothing counts.
+    Object.values(res.goal).forEach((st) => { st.pen = 0; st.exceed = false; });
+    return { ...res, ...zero(), penalties: 0, pending: 0, isPerfect: false, voided: true };
+  }
   return res;
 }
 
@@ -318,7 +342,7 @@ function render() {
   if ($('#menuDialog').open) renderMenu();
 }
 
-const heatLevel = (p) => (!p.logged || (!p.mainMet && !p.rests && p.pts <= 0) ? 0
+const heatLevel = (p) => (p.voided ? 'void' : !p.logged || (!p.mainMet && !p.rests && p.pts <= 0) ? 0
   : p.isPerfect ? 4 : Math.max(1, Math.ceil(((p.mainMet + p.rests) / Math.max(1, p.mainTotal)) * 3)));
 
 function renderToday() {
@@ -332,7 +356,7 @@ function renderToday() {
     const p = dayPoints(id, day);
     return `<button role="tab" data-person="${esc(id)}" aria-selected="${id === uid}">
       <span class="who-name">${typeof avatarHTML === 'function' ? avatarHTML(id, 26) : ''}<span>${esc(nameOf(id))}${id === Store.me ? ' <small class="you">(you)</small>' : ''}</span></span>
-      <span class="pts">${p.isPerfect ? '<span class="k-perfect" aria-label="Perfect day">★</span> ' : ''}${fmt(p.pts)}<small> pts</small></span></button>`;
+      <span class="pts">${p.voided ? '<span class="void-tag">Void</span>' : `${p.isPerfect ? '<span class="k-perfect" aria-label="Perfect day">★</span> ' : ''}${fmt(p.pts)}<small> pts</small>`}</span></button>`;
   }).join('');
 
   const bump = $('#bumpRow');
@@ -355,10 +379,13 @@ function renderToday() {
   if (p.exceed) chips.push(`<span class="chip"><span class="k-exceed">▲</span>+${p.exceed} exceed</span>`);
   if (p.penalties) chips.push(`<span class="chip neg">includes −${p.penalties} penalt${p.penalties === 1 ? 'y' : 'ies'}</span>`);
   if (p.pending) chips.push(`<span class="chip warn">⚠ −${p.pending} if the day ended now</span>`);
-  $('#dayScore').innerHTML = `
-    <div class="meter ${p.isPerfect ? 'perfect' : ''}" role="img" aria-label="${p.mainMet} of ${main.length} main goals met">${segs}</div>
+  $('#tab-today').classList.toggle('voided', p.voided);
+  $('#dayScore').innerHTML = p.voided
+    ? `<div class="void-banner" role="status"><strong>🚫 Voided day</strong><span>You both agreed: no points gained or lost.</span></div>`
+    : `<div class="meter ${p.isPerfect ? 'perfect' : ''}" role="img" aria-label="${p.mainMet} of ${main.length} main goals met">${segs}</div>
     <p>${p.isPerfect ? '🎉 Perfect day!' : `${p.mainMet}${p.rests ? ` + ${p.rests} rest` : ''} of ${main.length} goals met${main.length ? ' · meet them all for a ★' : ''}`}</p>
     <div class="chips">${chips.join('')}</div>`;
+  renderVoidBox(day, p.voided);
 
   // Don't rebuild the list while someone is typing in it. (A clicked button also holds focus on
   // desktop browsers, unlike iOS, so only text fields count; button focus is put back afterwards.)
@@ -391,7 +418,7 @@ function renderToday() {
     return `<button data-day="${d}" class="${d === day ? 'sel' : ''}" ${future ? 'disabled' : ''}
       aria-label="${esc(shortDate(d))}: ${fmt(wp.pts)} points${wp.isPerfect ? ', perfect day' : ''}">
       <small>${parseDay(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</small>
-      <span class="cell l${future ? 0 : heatLevel(wp)}">${future || !wp.logged ? '' : fmt(wp.pts)}</span></button>`;
+      <span class="cell l${future ? 0 : heatLevel(wp)}">${future ? '' : wp.voided ? '⊘' : !wp.logged ? '' : fmt(wp.pts)}</span></button>`;
   }).join('');
 }
 
@@ -608,7 +635,7 @@ function renderHistory() {
         if (p.perfect) bits.push('★ perfect day');
         if (p.exceed) bits.push(`▲ ${p.exceed} exceed`);
         if (p.penalties) bits.push(`${p.penalties} penalt${p.penalties === 1 ? 'y' : 'ies'}`);
-        const label = `${shortDate(d)}: ${p.logged ? bits.join(', ') : 'nothing logged'}`;
+        const label = `${shortDate(d)}: ${p.voided ? 'voided (didn’t count)' : p.logged ? bits.join(', ') : 'nothing logged'}`;
         cells += `<button class="cell l${heatLevel(p)}" data-detail="${esc(label)}" title="${esc(label)}" aria-label="${esc(label)}"></button>`;
       }
       cells += '</div>';
@@ -677,6 +704,41 @@ function renderMenu() {
         <li><strong>Penalties (−1):</strong> landing on or past a floor (or under a set % of the goal), skipping a goal marked “−1 if skipped”, or missing one marked “2+ days in a row” for a second day running. They settle when the day ends, and days with nothing logged never cost anything.</li>
         <li><strong>Rewards</strong> can cost any mix of the three. For shared rewards, each of you pays the full cost from your own points.</li>
       </ul></details>`;
+}
+
+/* ---------- Void card (on Today) ---------- */
+function renderVoidBox(day, voided) {
+  const box = $('#voidBox');
+  const t = today();
+  const ps = people();
+  if (day !== t) {
+    // Past days: only show that it was voided (it can't change any more).
+    box.hidden = !voided;
+    box.innerHTML = voided ? '<p class="void-past">🚫 This day was voided by both of you, so it didn’t count.</p>' : '';
+    return;
+  }
+  box.hidden = ps.length < 2;
+  if (box.hidden) return;
+  const mine = votedVoid(Store.me, day);
+  const other = ps.find((u) => u !== Store.me);
+  const theirs = votedVoid(other, day);
+  const open = state.voidOpen || mine || theirs;
+  box.classList.toggle('asking', theirs && !mine);
+  box.classList.toggle('is-void', voided);
+  box.innerHTML = `
+    <button class="void-head" id="voidHead" aria-expanded="${Boolean(open)}">
+      <span>🚫 ${voided ? 'Today is voided' : theirs && !mine ? `${esc(nameOf(other))} wants to void today` : mine ? 'You asked to void today' : 'Void today?'}</span>
+      <span aria-hidden="true">${open ? '▴' : '▾'}</span>
+    </button>
+    ${open ? `<div class="void-body">
+      <p class="hint left">${voided
+        ? 'Neither of you gains or loses any points today. Either of you can uncheck to bring the day back, until midnight.'
+        : 'For sick days, travel or holidays. If you <strong>both</strong> check this today, today won’t earn or cost any points for either of you.'}</p>
+      <div class="void-votes">
+        <label class="void-vote"><input type="checkbox" id="voidMine" ${mine ? 'checked' : ''}> ${esc(nameOf(Store.me))} <small>(you)</small></label>
+        <span class="void-vote ro ${theirs ? 'on' : ''}">${theirs ? '☑' : '☐'} ${esc(nameOf(other))} <small>${theirs ? 'agreed' : 'not yet'}</small></span>
+      </div>
+    </div>` : ''}`;
 }
 
 /* ---------- Push notifications ---------- */
@@ -1045,6 +1107,7 @@ document.addEventListener('click', (e) => {
   }
 
   if (t.dataset.info) { state.info[t.dataset.info] = !state.info[t.dataset.info]; render(); return; }
+  if (t.id === 'voidHead') { state.voidOpen = !(t.getAttribute('aria-expanded') === 'true'); render(); return; }
   if (t.matches('[data-expand]')) { state.open[t.dataset.goal] = !state.open[t.dataset.goal]; render(); return; }
   if (t.closest('#goals') && canEdit()) {
     const cur = entryFor(Store.me, state.day)?.data.values?.[t.dataset.goal];
@@ -1120,6 +1183,20 @@ document.addEventListener('change', (e) => {
   }
   if (el.matches('#goalRows [name=type]')) { el.closest('.goal-edit').dataset.type = el.value; return; }
   if (el.matches('#goalRows [name=minor]')) { el.closest('.goal-edit').classList.toggle('minor', el.checked); return; }
+  if (el.id === 'voidMine') {
+    const day = state.day;
+    if (day !== today()) { render(); return; }
+    setVoidVote(day, el.checked);
+    if (el.checked) {
+      state.voidOpen = true;
+      toast(isVoided(day) ? '🚫 Today is voided' : 'Asked to void today');
+      // Let the other person know (best effort; works once the vote has synced).
+      Store.syncNow().then(() => Store.fn('tally-push', { action: 'void', day })).catch(() => {});
+    } else {
+      toast('Void request withdrawn');
+    }
+    return;
+  }
   if (el.id === 'remindSel') {
     const h = Number(el.value);
     try { localStorage.setItem(REMIND_KEY, String(h)); } catch { /* ignore */ }

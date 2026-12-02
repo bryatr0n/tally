@@ -173,7 +173,7 @@ function weekScore(uid, mon) {
     if (d > t) { days.push(null); continue; }
     const p = dayPoints(uid, d);
     pts += p.pts; perfect += p.perfect; exceed += p.exceed;
-    days.push(p.logged ? p.pts : 0);
+    days.push(p.voided ? 'void' : p.logged ? p.pts : 0);
   }
   return { uid, pts, perfect, exceed, days };
 }
@@ -405,7 +405,7 @@ function wins() {
   const thisMon = mondayOf(today());
   for (let mon = mondayOf(firstDays[0]); mon < thisMon; mon = addDays(mon, 7)) {
     const scores = all.map((u) => weekScore(u, mon));
-    if (scores.every((s) => s.days.every((d) => !d))) continue; // nobody logged that week
+    if (scores.every((s) => s.days.every((d) => !d || d === 'void'))) continue; // nobody logged (or it was all voided)
     const lead = leaderOf(scores);
     if (lead) res.by[lead] = (res.by[lead] || 0) + 1; else res.ties += 1;
     res.last = { mon, lead, scores };
@@ -457,7 +457,7 @@ function renderRace() {
     <h2 class="section-title">Day by day</h2>
     <table class="race-days"><thead><tr><th scope="col"><span class="sr">Person</span></th>${DAYS.map((d) => `<th scope="col">${d}</th>`).join('')}<th scope="col">Total</th></tr></thead>
       <tbody>${scores.map((s) => `<tr><th scope="row">${avatarHTML(s.uid, 22)}<span class="sr">${esc(nameOf(s.uid))}</span></th>
-        ${s.days.map((d) => `<td>${d === null ? '<span class="muted">·</span>' : fmt(d)}</td>`).join('')}<td><strong>${fmt(s.pts)}</strong></td></tr>`).join('')}</tbody></table>
+        ${s.days.map((d) => `<td>${d === null ? '<span class="muted">·</span>' : d === 'void' ? '<span class="muted" title="Voided">⊘</span>' : fmt(d)}</td>`).join('')}<td><strong>${fmt(s.pts)}</strong></td></tr>`).join('')}</tbody></table>
 
     <h2 class="section-title">Weekly wins</h2>
     <p class="wins">${people().map((u) => `${avatarHTML(u, 22)} <strong>${esc(nameOf(u))}</strong> ${w.by[u] || 0}`).join(' &nbsp;·&nbsp; ')}${w.ties ? ` &nbsp;·&nbsp; 🤝 ${w.ties} tie${w.ties === 1 ? '' : 's'}` : ''}</p>
